@@ -152,8 +152,8 @@ const jsonLd = {
 
           <div class="search-shell">
             <div class="search-label">
-              <span>🔍 Instant Bilingual Search (English &amp; ଓଡ଼ିଆ)</span>
-              <span>Pagefind</span>
+              <span>Instant Bilingual Search</span>
+              <span class="search-meta-badge">Fast · Offline-Ready</span>
             </div>
             <div id="search"></div>
           </div>
@@ -162,7 +162,7 @@ const jsonLd = {
           <div class="quick-pills" aria-label="Quick links">
             <span class="quick-label">Quick Jump:</span>
             <a href={firstEnGuideHref}>Jana Sunani Guide</a>
-            <a href={firstOrGuideHref} class="odia">ଜନ ଶୁଣାଣି</a>
+            <a href={firstOrGuideHref} class="odia only-or">ଜନ ଶୁଣାଣି</a>
             <a href="#golden-hour">🚨 1930 Action Tool</a>
           </div>
         </div>
@@ -172,13 +172,16 @@ const jsonLd = {
             <div class="stat-tile">
               <div class="stat-value">{totalPosts}</div>
               <div class="stat-title">Published Articles</div>
-              <div class="stat-meta odia">{enPosts.length} English · {orPosts.length} ଓଡ଼ିଆ</div>
+              <div class="stat-meta odia only-or">{enPosts.length} English · {orPosts.length} ଓଡ଼ିଆ</div>
+              <div class="stat-meta only-en-when-en">{enPosts.length} English · {orPosts.length} Odia</div>
             </div>
           ) : (
             <div class="stat-tile">
-              <div class="stat-value odia">EN + ଓଡ଼ିଆ</div>
-              <div class="stat-title">Dual-Language Access</div>
-              <div class="stat-meta">4 Core Pillars · Society &amp; Rights</div>
+              <div class="stat-value">
+                EN + <span class="odia only-or">ଓଡ଼ିଆ</span><span class="only-en-when-en">Odia</span>
+              </div>
+              <div class="stat-title">Dual-Language</div>
+              <div class="stat-meta">4 Pillars · Society &amp; Rights</div>
             </div>
           )}
           <div class="stat-tile">
@@ -189,12 +192,13 @@ const jsonLd = {
           <div class="stat-tile">
             <div class="stat-value">{OFFICIAL_PORTALS.length}</div>
             <div class="stat-title">Official Portals</div>
-            <div class="stat-meta">Verified .gov.in Links</div>
+            <div class="stat-meta">Verified Official Links</div>
           </div>
           <div class="stat-tile">
             <div class="stat-value accent">100%</div>
             <div class="stat-title">Free &amp; Independent</div>
-            <div class="stat-meta odia">ସମ୍ପୂର୍ଣ୍ଣ ମାଗଣା · ନିରପେକ୍ଷ</div>
+            <div class="stat-meta odia only-or">ସମ୍ପୂର୍ଣ୍ଣ ମାଗଣା · ନିରପେକ୍ଷ</div>
+            <div class="stat-meta only-en-when-en">Zero Fees · Unbiased</div>
           </div>
         </aside>
       </div>
@@ -815,10 +819,12 @@ const jsonLd = {
   }
   .hero h1 {
     margin: 0 0 0.65rem;
-    font-size: clamp(1.85rem, 3.8vw, 2.9rem);
-    line-height: 1.16;
+    font-size: clamp(1.85rem, 3.35vw, 2.68rem);
+    line-height: 1.18;
     letter-spacing: -0.02em;
     color: #ffffff;
+    text-wrap: balance;
+    max-width: 24ch;
   }
   .hero-odia {
     margin: 0 0 0.9rem;
@@ -899,6 +905,7 @@ const jsonLd = {
     padding: 1.25rem;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
     gap: 0.8rem;
   }
   .stat-tile {
@@ -906,26 +913,34 @@ const jsonLd = {
     border: 1px solid rgba(255, 255, 255, 0.11);
     border-radius: 14px;
     padding: 0.95rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
   }
   .stat-value {
-    font-size: 1.48rem;
+    font-size: 1.44rem;
     font-weight: 800;
-    line-height: 1.18;
+    line-height: 1.25;
     color: #5eead4;
   }
   .stat-value.accent {
     color: #fdba74;
   }
   .stat-title {
-    font-size: 0.8rem;
+    font-size: 0.82rem;
     font-weight: 700;
     color: #f8fafc;
     margin-top: 0.25rem;
   }
   .stat-meta {
-    font-size: 0.72rem;
+    font-size: 0.74rem;
+    line-height: 1.45;
     color: #94a3b8;
-    margin-top: 0.15rem;
+    margin-top: 0.18rem;
+  }
+  .stat-meta.odia {
+    font-size: 0.8rem;
+    line-height: 1.5;
   }
 
   /* Featured Essay & Writings */
