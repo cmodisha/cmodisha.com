@@ -28,8 +28,10 @@ const detectedCategories = Array.from(
   new Set([...enPosts, ...orPosts].map((p) => p.data.category).filter(Boolean))
 );
 
-const firstEnGuideHref = enPosts.length > 0 ? getPostHref('en', enPosts[0]) : '/en/';
-const firstOrGuideHref = orPosts.length > 0 ? getPostHref('or', orPosts[0]) : '/or/';
+const janaSunaniEn = enPosts.find((p) => p.id.includes('jana-sunani')) ?? enPosts[0];
+const janaSunaniOr = orPosts.find((p) => p.id.includes('jana-sunani')) ?? orPosts[0];
+const firstEnGuideHref = janaSunaniEn ? getPostHref('en', janaSunaniEn) : '/en/';
+const firstOrGuideHref = janaSunaniOr ? getPostHref('or', janaSunaniOr) : '/or/';
 
 const pillars = [
   {
