@@ -11,6 +11,7 @@ const articleSchema = z.object({
     'citizen-services',
     'disaster-prep',
     'culture-heritage',
+    'education',
   ]),
   lang: z.enum(['en', 'or']),
   translationSlug: z.string(),
