@@ -1,0 +1,36 @@
+---
+import { getCollection, render } from 'astro:content';
+import ArticleLayout from '../../layouts/ArticleLayout.astro';
+
+export async function getStaticPaths() {
+  const enPosts = await getCollection('en');
+  const orPosts = await getCollection('or');
+
+  return [
+    ...enPosts.map((entry) => ({
+      params: { lang: 'en', slug: entry.id },
+      props: { entry },
+    })),
+    ...orPosts.map((entry) => ({
+      params: { lang: 'or', slug: entry.id },
+      props: { entry },
+    })),
+  ];
+}
+
+const { entry } = Astro.props;
+const { Content } = await render(entry);
+---
+
+<ArticleLayout
+  title={entry.data.title}
+  summary={entry.data.summary}
+  lang={entry.data.lang}
+  category={entry.data.category}
+  updatedDate={entry.data.updatedDate}
+  translationSlug={entry.data.translationSlug}
+  keyTakeaways={entry.data.keyTakeaways}
+  helpline={entry.data.helpline}
+>
+  <Content />
+</ArticleLayout>

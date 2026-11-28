@@ -1,0 +1,98 @@
+---
+import { getCollection } from 'astro:content';
+
+const enPosts = await getCollection('en');
+const orPosts = await getCollection('or');
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Common Man Odisha | Practical Citizen Awareness Guides (cmodisha.com)</title>
+    <meta
+      name="description"
+      content="Simple, verified guides in English and Odia for Odisha citizen services, grievance redressal, cyber safety, and welfare schemes."
+    />
+    <link href="/pagefind/pagefind-ui.css" rel="stylesheet" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+Oriya:wght@400;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <header class="hero">
+      <div class="wrap">
+        <span class="pill">Common Man Odisha • ସାଧାରଣ ଲୋକଙ୍କ ପାଇଁ</span>
+        <h1>Practical Guides for Every Citizen in Odisha</h1>
+        <p>
+          Verified step-by-step checklists, official portals, and toll-free helplines—without middlemen or confusion.
+        </p>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <div id="search" class="search-box"></div>
+
+      <section class="grid">
+        <div>
+          <h2>English Guides</h2>
+          <ul class="card-list">
+            {enPosts.map((post) => (
+              <li class="card">
+                <span class="tag">{post.data.category}</span>
+                <a href={`/en/${post.id}/`}><h3>{post.data.title}</h3></a>
+                <p>{post.data.summary}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div>
+          <h2>ଓଡ଼ିଆ ମାର୍ଗଦର୍ଶିକା (Odia Guides)</h2>
+          <ul class="card-list">
+            {orPosts.map((post) => (
+              <li class="card">
+                <span class="tag">{post.data.category}</span>
+                <a href={`/or/${post.id}/`}><h3>{post.data.title}</h3></a>
+                <p>{post.data.summary}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+    </main>
+
+    <footer class="wrap footer">
+      <p>
+        <strong>Independent Citizen Initiative:</strong> cmodisha.com ("Common Man Odisha") is an independent public awareness platform and is not affiliated with the Government of Odisha.
+      </p>
+    </footer>
+
+    <script src="/pagefind/pagefind-ui.js" is:inline></script>
+    <script is:inline>
+      window.addEventListener('DOMContentLoaded', () => {
+        if (window.PagefindUI) {
+          new PagefindUI({ element: '#search', showSubResults: true });
+        }
+      });
+    </script>
+  </body>
+</html>
+
+<style>
+  body { font-family: 'Inter', 'Noto Sans Oriya', sans-serif; margin: 0; color: #1a202c; line-height: 1.65; }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 1.25rem; }
+  .hero { background: #0b3c6d; color: #fff; padding: 2.5rem 0; }
+  .pill { background: rgba(255,255,255,0.15); padding: 0.3rem 0.75rem; border-radius: 999px; font-size: 0.85rem; font-weight: 600; }
+  .hero h1 { margin: 0.75rem 0 0.5rem; font-size: 2rem; }
+  .search-box { margin: 1rem 0 2rem; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 2rem; }
+  .card-list { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 1rem; }
+  .card { border: 1px solid #e2e8f0; border-radius: 8px; padding: 1rem 1.25rem; }
+  .card h3 { margin: 0.35rem 0; font-size: 1.1rem; color: #0b5cab; }
+  .card a { text-decoration: none; }
+  .tag { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: #2b6cb0; }
+  .footer { border-top: 1px solid #e2e8f0; margin-top: 3rem; font-size: 0.85rem; color: #4a5568; }
+</style>

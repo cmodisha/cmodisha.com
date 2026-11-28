@@ -1,0 +1,75 @@
+---
+interface Props {
+  lang: 'en' | 'or';
+  takeaways: string[];
+  helpline?: {
+    label: string;
+    number: string;
+    officialUrl?: string;
+  };
+}
+
+const { lang, takeaways, helpline } = Astro.props;
+const heading = lang === 'or' ? 'ମୁଖ୍ୟ ତଥ୍ୟ (Quick Summary)' : 'Key Facts & Quick Action';
+---
+
+<aside class="summary-box" aria-label={heading}>
+  <h2 class="summary-title">{heading}</h2>
+  <ul class="summary-list">
+    {takeaways.map((point) => <li>{point}</li>)}
+  </ul>
+
+  {helpline && (
+    <div class="helpline-bar">
+      <span><strong>{helpline.label}:</strong> <a href={`tel:${helpline.number}`}>{helpline.number}</a></span>
+      {helpline.officialUrl && (
+        <a href={helpline.officialUrl} target="_blank" rel="noopener noreferrer" class="official-btn">
+          {lang === 'or' ? 'ଅଫିସିଆଲ୍ ୱେବସାଇଟ୍ ↗' : 'Official Portal ↗'}
+        </a>
+      )}
+    </div>
+  )}
+</aside>
+
+<style>
+  .summary-box {
+    background: #f4f8fb;
+    border-left: 4px solid #0b5cab;
+    padding: 1rem 1.25rem;
+    border-radius: 6px;
+    margin: 1.25rem 0 1.75rem;
+  }
+  .summary-title {
+    margin: 0 0 0.6rem;
+    font-size: 1.05rem;
+    color: #0b3c6d;
+  }
+  .summary-list {
+    margin: 0;
+    padding-left: 1.2rem;
+    line-height: 1.6;
+  }
+  .helpline-bar {
+    margin-top: 0.9rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid #d8e3ee;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.95rem;
+  }
+  .official-btn {
+    background: #0b5cab;
+    color: #fff;
+    padding: 0.35rem 0.75rem;
+    border-radius: 4px;
+    text-decoration: none;
+    font-weight: 600;
+  }
+  @media print {
+    .official-btn { display: none; }
+    .summary-box { border: 1px solid #999; background: #fff; }
+  }
+</style>
