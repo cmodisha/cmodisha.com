@@ -14,6 +14,16 @@ import { SITE } from '../config/site';
   <main id="main-content" class="section">
     <div class="container">
       <div class="not-found-card">
+        <div class="nf-emblem-wrap" aria-hidden="true">
+          <img
+            src="/images/utkala-quill-mark.png"
+            alt=""
+            width="64"
+            height="64"
+            decoding="async"
+            class="nf-emblem"
+          />
+        </div>
         <div class="nf-code serif">404</div>
         <h1 class="serif">Page Not Found</h1>
         <p class="odia nf-odia">ପୃଷ୍ଠାଟି ମିଳିଲା ନାହିଁ</p>
@@ -78,6 +88,24 @@ import { SITE } from '../config/site';
     padding: 2.25rem 2rem;
     text-align: center;
     box-shadow: var(--shadow-md);
+  }
+  .nf-emblem-wrap {
+    width: 76px;
+    height: 76px;
+    margin: 0 auto 0.9rem;
+    border-radius: 20px;
+    background: linear-gradient(135deg, #0f4c5c, #072832);
+    border: 2px solid rgba(245, 158, 11, 0.55);
+    display: grid;
+    place-items: center;
+    padding: 8px;
+    box-shadow: 0 10px 24px rgba(15, 76, 92, 0.25);
+  }
+  .nf-emblem {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
   }
   .nf-code {
     display: inline-block;

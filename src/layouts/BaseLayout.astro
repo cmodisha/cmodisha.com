@@ -44,6 +44,7 @@ const ogAltLocale = lang === 'or' ? 'en_IN' : 'or_IN';
     <meta name="theme-color" content={SITE.themeColor} />
     <link rel="canonical" href={canonicalUrl} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="alternate" type="application/rss+xml" title={SITE.rssTitle} href={SITE.rssPath} />
     {altHrefLang && (
@@ -132,7 +133,16 @@ const ogAltLocale = lang === 'or' ? 'en_IN' : 'or_IN';
       <div class="container">
         <div class="nav-bar">
           <a href="/" class="brand">
-            <div class="brand-mark serif" aria-hidden="true">CM</div>
+            <div class="brand-mark" aria-hidden="true">
+              <img
+                src="/images/utkala-quill-mark.png"
+                alt=""
+                width="34"
+                height="34"
+                decoding="async"
+                class="brand-emblem"
+              />
+            </div>
             <div class="brand-text">
               <div class="brand-name">{SITE.name}</div>
               <div class="brand-sub odia">ସାଧାରଣ ମଣିଷର କଥା · {SITE.domain}</div>
@@ -195,7 +205,20 @@ const ogAltLocale = lang === 'or' ? 'en_IN' : 'or_IN';
     <footer class="site-footer no-print" data-pagefind-ignore>
       <div class="container footer-grid">
         <div>
-          <div class="footer-brand">{SITE.name} ({SITE.domain})</div>
+          <a href="/" class="footer-brand-row">
+            <span class="footer-brand-mark" aria-hidden="true">
+              <img
+                src="/images/utkala-quill-mark.png"
+                alt=""
+                width="30"
+                height="30"
+                loading="lazy"
+                decoding="async"
+                class="brand-emblem"
+              />
+            </span>
+            <span class="footer-brand">{SITE.name} ({SITE.domain})</span>
+          </a>
           <p class="disclaimer only-en">
             <strong>Independent Non-Government Portal:</strong> {SITE.name} is an independent citizen
             awareness and creative writing initiative founded and managed by {AUTHOR.name}. This
@@ -451,19 +474,22 @@ const ogAltLocale = lang === 'or' ? 'en_IN' : 'or_IN';
     min-width: 0;
   }
   .brand-mark {
-    width: 40px;
-    height: 40px;
-    border-radius: 11px;
-    background: linear-gradient(135deg, #0f4c5c, #0ea5a4);
-    border: 1px solid rgba(217, 119, 6, 0.45);
-    color: #ffffff;
-    font-weight: 700;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #0f4c5c, #072832);
+    border: 1.5px solid rgba(245, 158, 11, 0.55);
     display: grid;
     place-items: center;
-    font-size: 0.96rem;
-    letter-spacing: 0.4px;
-    box-shadow: 0 6px 16px rgba(15, 76, 92, 0.25);
+    padding: 4px;
+    box-shadow: 0 6px 16px rgba(15, 76, 92, 0.28);
     flex-shrink: 0;
+  }
+  .brand-emblem {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
   }
   .brand-text {
     min-width: 0;
@@ -591,6 +617,23 @@ const ogAltLocale = lang === 'or' ? 'en_IN' : 'or_IN';
     grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.8fr);
     gap: 1.75rem;
     align-items: start;
+  }
+  .footer-brand-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.65rem;
+    text-decoration: none;
+  }
+  .footer-brand-mark {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #0f4c5c, #072832);
+    border: 1.5px solid rgba(245, 158, 11, 0.52);
+    display: grid;
+    place-items: center;
+    padding: 4px;
+    flex-shrink: 0;
   }
   .footer-brand {
     color: #ffffff;

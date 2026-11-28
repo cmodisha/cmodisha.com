@@ -1,5 +1,11 @@
-const CACHE_NAME = 'cmodisha-v1';
-const PRECACHE_URLS = ['/', '/404.html', '/manifest.webmanifest', '/favicon.svg'];
+const CACHE_NAME = 'cmodisha-v2';
+const PRECACHE_URLS = [
+  '/',
+  '/404.html',
+  '/manifest.webmanifest',
+  '/favicon.svg',
+  '/images/utkala-quill-mark.png',
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
