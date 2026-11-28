@@ -1,98 +1,756 @@
 ---
 import { getCollection } from 'astro:content';
 
-const enPosts = await getCollection('en');
-const orPosts = await getCollection('or');
+let enPosts: any[] = [];
+let orPosts: any[] = [];
+
+try { enPosts = await getCollection('en'); } catch { enPosts = []; }
+try { orPosts = await getCollection('or'); } catch { orPosts = []; }
+
+const sortByDate = (a: any, b: any) =>
+  new Date(b.data?.updatedDate || b.data?.pubDate || 0).getTime() -
+  new Date(a.data?.updatedDate || a.data?.pubDate || 0).getTime();
+
+enPosts.sort(sortByDate);
+orPosts.sort(sortByDate);
+
+const getHref = (lang: string, entry: any) => {
+  const slug = (entry.slug || entry.id || '').replace(/\.mdx?$/, '').replace(/^\/+|\/+$/g, '');
+  return `/${lang}/${slug}/`;
+};
+
+const categoryLabels: Record<string, { en: string; or: string }> = {
+  'welfare-schemes': { en: 'Welfare Schemes', or: 'କଲ୍ୟାଣକାରୀ ଯୋଜନା' },
+  'cyber-safety': { en: 'Cyber Safety', or: 'ସାଇବର ସୁରକ୍ଷା' },
+  'health-alerts': { en: 'Health Alerts', or: 'ସ୍ୱାସ୍ଥ୍ୟ ସତର୍କତା' },
+  'citizen-services': { en: 'Citizen Services', or: 'ନାଗରିକ ସେବା' },
+  'disaster-prep': { en: 'Disaster Preparedness', or: 'ବିପର୍ଯ୍ୟୟ ପ୍ରସ୍ତୁତି' },
+};
+
+const formatCategory = (slug: string | undefined, lang: 'en' | 'or') => {
+  if (!slug) return '';
+  const mapped = categoryLabels[slug];
+  if (mapped) return mapped[lang];
+  return slug
+    .split('-')
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+};
+
+const themes = [
+  {
+    icon: '✒️',
+    enTitle: 'Societal Issues & Creative Essays',
+    orTitle: 'ସାମାଜିକ ସମସ୍ୟା ଓ ସୃଜନଶୀଳ ଲେଖା',
+    enDesc: 'Thought-provoking stories, reflections, and narratives giving voice to everyday realities across Odisha.',
+    orDesc: 'ଓଡ଼ିଶାର ସାଧାରଣ ମଣିଷର ଜୀବନ, ସଂଘର୍ଷ ଓ ସାମାଜିକ ବାସ୍ତବତାକୁ ନେଇ ସୃଜନଶୀଳ ଆଲେଖ୍ୟ।',
+    href: '#writings',
+  },
+  {
+    icon: '📢',
+    enTitle: 'Citizen Awareness & Rights',
+    orTitle: 'ନାଗରିକ ସଚେତନତା ଓ ଅଧିକାର',
+    enDesc: 'Step-by-step help on Jana Sunani grievances, RTI applications, and essential public services.',
+    orDesc: 'ଜନ ଶୁଣାଣି ଅଭିଯୋଗ, RTI ଓ ସରକାରୀ ସେବା ପାଇବା ପାଇଁ ସରଳ ମାର୍ଗଦର୍ଶିକା।',
+    href: '/en/citizen-services/file-grievance-jana-sunani/',
+  },
+  {
+    icon: '🛡️',
+    enTitle: 'Cyber Safety & Digital Literacy',
+    orTitle: 'ସାଇବର ସୁରକ୍ଷା ଓ ଡିଜିଟାଲ୍ ଜ୍ଞାନ',
+    enDesc: 'Protecting families from UPI scams, 1930 Golden Hour action plans, and safe online habits.',
+    orDesc: 'UPI ଠକେଇରୁ ସୁରକ୍ଷା, 1930 ହେଲ୍ପଲାଇନ୍ ଓ ନିରାପଦ ଡିଜିଟାଲ୍ ବ୍ୟବହାର।',
+    href: '#helplines',
+  },
+  {
+    icon: '📚',
+    enTitle: 'Education & Youth Perspectives',
+    orTitle: 'ଶିକ୍ଷା ଓ ଯୁବ ସଶକ୍ତିକରଣ',
+    enDesc: 'Insights on learning, rural education, language, and empowering Odisha’s next generation.',
+    orDesc: 'ଶିକ୍ଷା, ଭାଷା ଓ ଯୁବପିଢ଼ିର ସଚେତନତା ପାଇଁ ଉପଯୋଗୀ ବିଚାର ଓ ପ୍ରବନ୍ଧ।',
+    href: '#writings',
+  },
+];
+
+const helplines = [
+  { num: '1930', en: 'Cyber & UPI Fraud', or: 'ସାଇବର ଠକେଇ', tag: 'Golden Hour', urgent: true },
+  { num: '155335', en: 'CM Grievance (Jana Sunani)', or: 'ଜନ ଶୁଣାଣି', tag: 'Odisha' },
+  { num: '112', en: 'Police & Emergency', or: 'ଜରୁରୀକାଳୀନ ସେବା', tag: '24×7' },
+  { num: '108', en: 'Free Ambulance', or: 'ମାଗଣା ଆମ୍ବୁଲାନ୍ସ', tag: 'Medical' },
+];
+
+const credentials = [
+  { title: 'M.A. in English', place: 'Ravenshaw University, Cuttack' },
+  { title: 'Dual UGC-NET Qualified', place: 'English & Education' },
+  { title: 'B.Ed.', place: 'UGCTE, Baripada' },
+];
 ---
 
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Common Man Odisha | Practical Citizen Awareness Guides (cmodisha.com)</title>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Common Man Odisha | ଓଡ଼ିଶା ନାଗରିକ ସଚେତନତା ଓ ସୃଜନଶୀଳ ବ୍ଲଗ୍</title>
     <meta
       name="description"
-      content="Simple, verified guides in English and Odia for Odisha citizen services, grievance redressal, cyber safety, and welfare schemes."
+      content="An independent bilingual (English & Odia) blog by Mr. Ramesh Biswal bringing forward societal issues of Odisha through creative writing and practical citizen awareness guides."
     />
-    <link href="/pagefind/pagefind-ui.css" rel="stylesheet" />
+    <meta name="author" content="Mr. Ramesh Biswal" />
+    <link rel="canonical" href="https://cmodisha.com/" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+Oriya:wght@400;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,600;0,700;1,500&family=Noto+Sans+Oriya:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
+    <link href="/pagefind/pagefind-ui.css" rel="stylesheet" />
+    <script src="/pagefind/pagefind-ui.js" is:inline></script>
+
+    <style>
+      :root {
+        --bg: #faf8f5;
+        --surface: #ffffff;
+        --ink: #17202a;
+        --muted: #4b5563;
+        --border: #e5e1d8;
+        --primary: #0f4c5c;
+        --primary-dark: #082f3a;
+        --accent: #c2591a;
+        --accent-soft: #fff4eb;
+        --danger: #b91c1c;
+        --danger-soft: #fef2f2;
+        --radius: 14px;
+        --shadow: 0 6px 24px rgba(15, 35, 42, 0.06);
+      }
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: 'Plus Jakarta Sans', 'Noto Sans Oriya', system-ui, sans-serif;
+        line-height: 1.65;
+      }
+      .serif { font-family: 'Lora', Georgia, serif; }
+      .odia { font-family: 'Noto Sans Oriya', 'Plus Jakarta Sans', sans-serif; }
+      .container { width: 100%; max-width: 1120px; margin: 0 auto; padding: 0 1.25rem; }
+
+      /* Top Helpline Ribbon */
+      .top-bar {
+        background: #07222b;
+        color: #e2e8f0;
+        font-size: 0.82rem;
+        padding: 0.45rem 0;
+      }
+      .top-bar-inner {
+        display: flex;
+        justify-content: space-between;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+      }
+      .top-bar a { color: #fbbf24; font-weight: 700; text-decoration: none; }
+
+      /* Navigation */
+      header {
+        background: rgba(255, 255, 255, 0.95);
+        backdrop-filter: blur(8px);
+        border-bottom: 1px solid var(--border);
+        position: sticky;
+        top: 0;
+        z-index: 40;
+      }
+      .nav-inner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        min-height: 70px;
+        gap: 1rem;
+        flex-wrap: wrap;
+        padding: 0.5rem 0;
+      }
+      .brand { display: flex; align-items: center; gap: 0.75rem; text-decoration: none; color: inherit; }
+      .brand-mark {
+        width: 42px;
+        height: 42px;
+        border-radius: 11px;
+        background: linear-gradient(135deg, var(--primary), #1a6d82);
+        color: #fff;
+        font-weight: 800;
+        display: grid;
+        place-items: center;
+        font-size: 0.95rem;
+      }
+      .brand-name { font-weight: 800; font-size: 1.08rem; line-height: 1.15; }
+      .brand-tag { font-size: 0.76rem; color: var(--muted); }
+
+      .nav-right { display: flex; align-items: center; gap: 1.1rem; flex-wrap: wrap; }
+      .nav-links { display: flex; gap: 1rem; font-size: 0.88rem; font-weight: 600; }
+      .nav-links a { text-decoration: none; color: var(--muted); }
+      .nav-links a:hover { color: var(--primary); }
+
+      .lang-switch {
+        display: flex;
+        gap: 0.25rem;
+        background: #f1ede6;
+        padding: 0.25rem;
+        border-radius: 999px;
+      }
+      .lang-btn {
+        border: none;
+        background: transparent;
+        padding: 0.32rem 0.78rem;
+        border-radius: 999px;
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: var(--muted);
+        cursor: pointer;
+      }
+      .lang-btn.active {
+        background: var(--surface);
+        color: var(--primary);
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+      }
+
+      /* Editorial Hero */
+      .hero {
+        background: radial-gradient(circle at 85% 15%, #16657a 0%, #082f3a 70%);
+        color: #ffffff;
+        padding: 3.75rem 0 4.25rem;
+        border-bottom: 4px solid var(--accent);
+      }
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        background: rgba(255, 255, 255, 0.12);
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        padding: 0.3rem 0.85rem;
+        border-radius: 999px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        margin-bottom: 1.15rem;
+      }
+      .hero h1 {
+        margin: 0 0 0.65rem;
+        font-size: clamp(1.85rem, 4.2vw, 2.9rem);
+        line-height: 1.2;
+        max-width: 820px;
+      }
+      .hero-odia {
+        margin: 0 0 1rem;
+        font-size: clamp(1.1rem, 2.3vw, 1.45rem);
+        color: #fde68a;
+        font-weight: 600;
+      }
+      .hero-sub {
+        margin: 0 0 1.85rem;
+        max-width: 680px;
+        color: #e2e8f0;
+        font-size: 1rem;
+      }
+      .search-wrap {
+        background: #ffffff;
+        border-radius: var(--radius);
+        padding: 0.85rem 1rem;
+        max-width: 660px;
+        color: var(--ink);
+        box-shadow: 0 14px 34px rgba(0, 0, 0, 0.22);
+      }
+      .hero-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.55rem;
+        margin-top: 1.1rem;
+        align-items: center;
+        font-size: 0.84rem;
+        color: #cbd5e1;
+      }
+      .hero-links a {
+        color: #fff;
+        background: rgba(255, 255, 255, 0.14);
+        padding: 0.26rem 0.75rem;
+        border-radius: 999px;
+        text-decoration: none;
+        font-weight: 500;
+      }
+      .hero-links a:hover { background: rgba(255, 255, 255, 0.26); }
+
+      /* Sections */
+      section { padding: 3rem 0; }
+      .sec-head { margin-bottom: 1.6rem; }
+      .sec-head h2 { margin: 0; font-size: 1.6rem; color: var(--primary-dark); }
+      .sec-head p { margin: 0.3rem 0 0; color: var(--muted); font-size: 0.95rem; }
+
+      /* Themes Grid */
+      .grid-4 {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 1.15rem;
+      }
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 1.35rem;
+        box-shadow: var(--shadow);
+        text-decoration: none;
+        color: inherit;
+        transition: transform 0.15s ease, border-color 0.15s ease;
+      }
+      .card:hover { transform: translateY(-2px); border-color: var(--primary); }
+      .card-icon { font-size: 1.65rem; margin-bottom: 0.55rem; }
+      .card h3 { margin: 0 0 0.2rem; font-size: 1.05rem; }
+      .card-or-title { font-size: 0.9rem; font-weight: 600; color: var(--primary); margin-bottom: 0.45rem; }
+      .card p { margin: 0; font-size: 0.89rem; color: var(--muted); }
+
+      /* Bilingual Writings Grid */
+      .writings-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+        gap: 1.5rem;
+      }
+      .panel {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 1.4rem;
+        box-shadow: var(--shadow);
+      }
+      .panel-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 0.75rem;
+        margin-bottom: 1rem;
+      }
+      .panel-head h3 { margin: 0; font-size: 1.15rem; }
+      .pill-count {
+        font-size: 0.76rem;
+        font-weight: 700;
+        background: #eef6f8;
+        color: var(--primary);
+        padding: 0.2rem 0.6rem;
+        border-radius: 999px;
+      }
+      .post-list { display: flex; flex-direction: column; gap: 0.85rem; }
+      .post-item {
+        display: block;
+        padding: 1rem;
+        border-radius: 11px;
+        border: 1px solid var(--border);
+        background: #fdfcfa;
+        text-decoration: none;
+        color: inherit;
+        transition: border-color 0.15s ease, background 0.15s ease;
+      }
+      .post-item:hover { border-color: var(--accent); background: var(--accent-soft); }
+      .post-cat {
+        display: inline-block;
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+        color: var(--accent);
+        margin-bottom: 0.25rem;
+      }
+      .post-title { margin: 0 0 0.25rem; font-size: 1rem; font-weight: 700; }
+      .post-desc { margin: 0; font-size: 0.87rem; color: var(--muted); }
+
+      /* Helplines */
+      .help-card {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 1.1rem 1.25rem;
+      }
+      .help-card.urgent {
+        border-left: 4px solid var(--danger);
+        background: linear-gradient(to right, var(--danger-soft), #fff 40%);
+      }
+      .help-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem; }
+      .help-num { font-size: 1.55rem; font-weight: 800; color: var(--primary); }
+      .help-card.urgent .help-num { color: var(--danger); }
+      .help-tag {
+        font-size: 0.72rem;
+        font-weight: 700;
+        padding: 0.18rem 0.55rem;
+        border-radius: 999px;
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+      .help-card.urgent .help-tag { background: #fee2e2; color: var(--danger); }
+
+      /* Author / Founder Section */
+      .author-section {
+        background: linear-gradient(180deg, #f3efe8 0%, #faf8f5 100%);
+        border-top: 1px solid var(--border);
+        border-bottom: 1px solid var(--border);
+      }
+      .author-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        padding: 2rem;
+        box-shadow: var(--shadow);
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 1.75rem;
+        align-items: start;
+      }
+      .author-avatar {
+        width: 88px;
+        height: 88px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, var(--primary), var(--accent));
+        color: #ffffff;
+        display: grid;
+        place-items: center;
+        font-size: 1.85rem;
+        font-weight: 700;
+        box-shadow: 0 8px 20px rgba(15, 76, 92, 0.22);
+      }
+      .author-role {
+        font-size: 0.78rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.7px;
+        color: var(--accent);
+        margin-bottom: 0.25rem;
+      }
+      .author-name { margin: 0 0 0.55rem; font-size: 1.65rem; color: var(--primary-dark); }
+      .author-tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.45rem;
+        margin-bottom: 1rem;
+      }
+      .author-tag {
+        font-size: 0.78rem;
+        font-weight: 600;
+        padding: 0.25rem 0.72rem;
+        border-radius: 999px;
+        background: #eef6f8;
+        color: var(--primary);
+        border: 1px solid #d4e8ee;
+      }
+      .author-bio { margin: 0 0 1.25rem; color: var(--muted); font-size: 0.95rem; max-width: 72ch; }
+      .cred-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+        gap: 0.75rem;
+      }
+      .cred-item {
+        background: #faf8f5;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 0.75rem 0.9rem;
+      }
+      .cred-title { font-weight: 700; font-size: 0.9rem; color: var(--ink); }
+      .cred-place { font-size: 0.8rem; color: var(--muted); }
+
+      /* Footer */
+      footer {
+        background: #0d1b24;
+        color: #cbd5e1;
+        padding: 2.5rem 0;
+        font-size: 0.88rem;
+      }
+      .footer-inner {
+        display: flex;
+        justify-content: space-between;
+        gap: 1.5rem;
+        flex-wrap: wrap;
+      }
+      .disclaimer { max-width: 660px; font-size: 0.82rem; color: #94a3b8; margin-top: 0.5rem; }
+
+      /* Language Filter States */
+      body[data-lang='en'] .only-or { display: none; }
+      body[data-lang='or'] .only-en { display: none; }
+
+      @media (max-width: 680px) {
+        .author-card { grid-template-columns: 1fr; padding: 1.4rem; }
+        .nav-links { display: none; }
+      }
+    </style>
   </head>
-  <body>
-    <header class="hero">
-      <div class="wrap">
-        <span class="pill">Common Man Odisha • ସାଧାରଣ ଲୋକଙ୍କ ପାଇଁ</span>
-        <h1>Practical Guides for Every Citizen in Odisha</h1>
-        <p>
-          Verified step-by-step checklists, official portals, and toll-free helplines—without middlemen or confusion.
-        </p>
+
+  <body data-lang="all">
+    <!-- Top Quick Strip -->
+    <div class="top-bar">
+      <div class="container top-bar-inner">
+        <span>🚨 UPI / Cyber Fraud? Dial <a href="tel:1930">1930</a> immediately</span>
+        <span class="odia">
+          ଅଭିଯୋଗ: <a href="tel:155335">155335</a> · ଜରୁରୀକାଳୀନ: <a href="tel:112">112</a>
+        </span>
+      </div>
+    </div>
+
+    <!-- Header -->
+    <header>
+      <div class="container nav-inner">
+        <a href="/" class="brand">
+          <div class="brand-mark serif">CM</div>
+          <div>
+            <div class="brand-name">Common Man Odisha</div>
+            <div class="brand-tag odia">ସାଧାରଣ ମଣିଷର କଥା · ସଚେତନତାର ସ୍ୱର</div>
+          </div>
+        </a>
+
+        <div class="nav-right">
+          <nav class="nav-links" aria-label="Primary">
+            <a href="#themes">Themes</a>
+            <a href="#writings">Essays & Guides</a>
+            <a href="#helplines">Helplines</a>
+            <a href="#about">Author</a>
+          </nav>
+
+          <div class="lang-switch" role="group" aria-label="Filter language">
+            <button class="lang-btn active" data-set-lang="all">Both / ଉଭୟ</button>
+            <button class="lang-btn" data-set-lang="en">English</button>
+            <button class="lang-btn odia" data-set-lang="or">ଓଡ଼ିଆ</button>
+          </div>
+        </div>
       </div>
     </header>
 
-    <main class="wrap">
-      <div id="search" class="search-box"></div>
+    <!-- Hero -->
+    <section class="hero">
+      <div class="container">
+        <div class="eyebrow">✒️ Independent Citizen Awareness & Creative Writing Portal</div>
+        <h1 class="serif">Voices of Everyday Odisha — Societal Reflections & Practical Awareness.</h1>
+        <p class="hero-odia odia">
+          ସୃଜନଶୀଳ ଲେଖା ମାଧ୍ୟମରେ ସାମାଜିକ ସଚେତନତା ଓ ଓଡ଼ିଶାର ସାଧାରଣ ନାଗରିକଙ୍କ ପାଇଁ ସରଳ ମାର୍ଗଦର୍ଶିକା।
+        </p>
+        <p class="hero-sub">
+          Bringing forward real societal issues of Odisha through thoughtful creative writing,
+          while empowering citizens with clear English & Odia guides on public grievances, rights,
+          and digital safety.
+        </p>
 
-      <section class="grid">
-        <div>
-          <h2>English Guides</h2>
-          <ul class="card-list">
-            {enPosts.map((post) => (
-              <li class="card">
-                <span class="tag">{post.data.category}</span>
-                <a href={`/en/${post.id}/`}><h3>{post.data.title}</h3></a>
-                <p>{post.data.summary}</p>
-              </li>
-            ))}
-          </ul>
+        <div class="search-wrap">
+          <div id="search"></div>
         </div>
 
-        <div>
-          <h2>ଓଡ଼ିଆ ମାର୍ଗଦର୍ଶିକା (Odia Guides)</h2>
-          <ul class="card-list">
-            {orPosts.map((post) => (
-              <li class="card">
-                <span class="tag">{post.data.category}</span>
-                <a href={`/or/${post.id}/`}><h3>{post.data.title}</h3></a>
-                <p>{post.data.summary}</p>
-              </li>
-            ))}
-          </ul>
+        <div class="hero-links">
+          <span>Start Reading:</span>
+          <a href="/en/citizen-services/file-grievance-jana-sunani/">Jana Sunani Guide (EN)</a>
+          <a href="/or/citizen-services/file-grievance-jana-sunani/" class="odia">ଜନ ଶୁଣାଣି ମାର୍ଗଦର୍ଶିକା (ଓଡ଼ିଆ)</a>
+          <a href="#about">About the Author</a>
         </div>
-      </section>
-    </main>
+      </div>
+    </section>
 
-    <footer class="wrap footer">
-      <p>
-        <strong>Independent Citizen Initiative:</strong> cmodisha.com ("Common Man Odisha") is an independent public awareness platform and is not affiliated with the Government of Odisha.
-      </p>
+    <!-- Core Editorial & Awareness Pillars -->
+    <section id="themes">
+      <div class="container">
+        <div class="sec-head">
+          <h2 class="serif">What We Write & Advocate For</h2>
+          <p class="odia">ସୃଜନଶୀଳତା ଓ ସଚେତନତାର ସମନ୍ୱୟ — Creative Storytelling Meets Civic Empowerment</p>
+        </div>
+
+        <div class="grid-4">
+          {themes.map((t) => (
+            <a href={t.href} class="card">
+              <div class="card-icon">{t.icon}</div>
+              <h3 class="only-en">{t.enTitle}</h3>
+              <div class="card-or-title odia only-or">{t.orTitle}</div>
+              <p class="only-en">{t.enDesc}</p>
+              <p class="odia only-or" style="margin-top:0.35rem;">{t.orDesc}</p>
+            </a>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <!-- Latest Bilingual Writings & Guides -->
+    <section id="writings" style="padding-top:0.5rem;">
+      <div class="container">
+        <div class="sec-head">
+          <h2 class="serif">Latest Essays & Citizen Guides</h2>
+          <p>Read in English or Odia — automatically updated as new articles are published.</p>
+        </div>
+
+        <div class="writings-grid">
+          <!-- English Panel -->
+          <div class="panel only-en">
+            <div class="panel-head">
+              <h3 class="serif">English Articles & Guides</h3>
+              <span class="pill-count">{enPosts.length} Published</span>
+            </div>
+            <div class="post-list">
+              {enPosts.length > 0 ? (
+                enPosts.map((post) => {
+                  const summary = post.data?.summary || post.data?.description;
+                  return (
+                    <a href={getHref('en', post)} class="post-item">
+                      {post.data?.category && (
+                        <span class="post-cat">{formatCategory(post.data.category, 'en')}</span>
+                      )}
+                      <div class="post-title">{post.data?.title || post.slug || post.id}</div>
+                      {summary && <p class="post-desc">{summary}</p>}
+                    </a>
+                  );
+                })
+              ) : (
+                <a href="/en/citizen-services/file-grievance-jana-sunani/" class="post-item">
+                  <span class="post-cat">Citizen Services</span>
+                  <div class="post-title">How to File a Grievance on Jana Sunani Odisha</div>
+                  <p class="post-desc">Step-by-step guide to submitting and tracking public grievances.</p>
+                </a>
+              )}
+            </div>
+          </div>
+
+          <!-- Odia Panel -->
+          <div class="panel only-or">
+            <div class="panel-head">
+              <h3 class="odia">ଓଡ଼ିଆ ଆଲେଖ୍ୟ ଓ ମାର୍ଗଦର୍ଶିକା</h3>
+              <span class="pill-count odia">{orPosts.length} ପ୍ରକାଶିତ</span>
+            </div>
+            <div class="post-list">
+              {orPosts.length > 0 ? (
+                orPosts.map((post) => {
+                  const summary = post.data?.summary || post.data?.description;
+                  return (
+                    <a href={getHref('or', post)} class="post-item odia">
+                      {post.data?.category && (
+                        <span class="post-cat">{formatCategory(post.data.category, 'or')}</span>
+                      )}
+                      <div class="post-title">{post.data?.title || post.slug || post.id}</div>
+                      {summary && <p class="post-desc">{summary}</p>}
+                    </a>
+                  );
+                })
+              ) : (
+                <a href="/or/citizen-services/file-grievance-jana-sunani/" class="post-item odia">
+                  <span class="post-cat">ନାଗରିକ ସେବା</span>
+                  <div class="post-title">ଜନ ଶୁଣାଣି ପୋର୍ଟାଲରେ ଅଭିଯୋଗ କିପରି କରିବେ?</div>
+                  <p class="post-desc">ସରକାରୀ ଅଭିଯୋଗ ଦାଖଲ ଓ ଟ୍ରାକ୍ କରିବାର ସମ୍ପୂର୍ଣ୍ଣ ପ୍ରକ୍ରିୟା।</p>
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Essential Citizen Helplines -->
+    <section id="helplines" style="padding-top:0.5rem;">
+      <div class="container">
+        <div class="sec-head">
+          <h2 class="serif">Essential Odisha Citizen Helplines</h2>
+          <p class="odia">ଜରୁରୀକାଳୀନ ସହାୟତା ପାଇଁ ତୁରନ୍ତ କଲ୍ କରନ୍ତୁ (Tap any card to call)</p>
+        </div>
+
+        <div class="grid-4">
+          {helplines.map((h) => (
+            <a href={`tel:${h.num}`} class={`card help-card ${h.urgent ? 'urgent' : ''}`}>
+              <div class="help-top">
+                <span class="help-num">{h.num}</span>
+                <span class="help-tag">{h.tag}</span>
+              </div>
+              <div>
+                <strong class="only-en">{h.en}</strong>
+                <div class="odia only-or" style="font-size:0.88rem;color:var(--muted);">{h.or}</div>
+              </div>
+            </a>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <!-- Founder, Author & Admin Profile -->
+    <section id="about" class="author-section">
+      <div class="container">
+        <div class="sec-head">
+          <h2 class="serif">Founder, Author & Admin</h2>
+          <p class="odia">ପୋର୍ଟାଲର ପ୍ରତିଷ୍ଠାତା ଓ ଲେଖକଙ୍କ ପରିଚୟ</p>
+        </div>
+
+        <div class="author-card">
+          <div class="author-avatar serif" aria-hidden="true">RB</div>
+
+          <div>
+            <div class="author-role">Founder · Author · Administrator — Common Man Odisha</div>
+            <h3 class="author-name serif">Mr. Ramesh Biswal</h3>
+
+            <div class="author-tags">
+              <span class="author-tag">✒️ Creative Content Writer</span>
+              <span class="author-tag">💻 Tech Enthusiast</span>
+              <span class="author-tag">🎓 Educator & Academic</span>
+              <span class="author-tag">🌿 Literary Voice for Social Awareness</span>
+            </div>
+
+            <p class="author-bio">
+              An educator, creative writer, and technology enthusiast dedicated to bridging
+              literature, civic literacy, and modern web technology. Through
+              <strong>Common Man Odisha</strong>, Mr. Ramesh Biswal brings forward everyday
+              societal issues of Odisha via expressive storytelling while translating complex
+              public systems into clear, accessible English and Odia resources for every citizen.
+            </p>
+
+            <div class="cred-grid">
+              {credentials.map((c) => (
+                <div class="cred-item">
+                  <div class="cred-title">{c.title}</div>
+                  <div class="cred-place">{c.place}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer>
+      <div class="container footer-inner">
+        <div>
+          <strong style="color:#fff;font-size:1rem;">Common Man Odisha (cmodisha.com)</strong>
+          <p class="disclaimer">
+            An independent citizen awareness and creative writing initiative founded and managed by
+            Mr. Ramesh Biswal. This portal is <strong>not</strong> an official government website;
+            it provides educational commentary, societal reflections, and simplified guides for public
+            benefit.
+          </p>
+        </div>
+        <div style="text-align:left;">
+          <div>© {new Date().getFullYear()} Mr. Ramesh Biswal</div>
+          <div class="odia" style="color:#94a3b8;font-size:0.82rem;margin-top:0.25rem;">
+            ଓଡ଼ିଶାର ସାଧାରଣ ନାଗରିକଙ୍କ ପାଇଁ ସମର୍ପିତ
+          </div>
+        </div>
+      </div>
     </footer>
 
-    <script src="/pagefind/pagefind-ui.js" is:inline></script>
+    <!-- Interactive Language Filter & Pagefind Init -->
     <script is:inline>
-      window.addEventListener('DOMContentLoaded', () => {
-        if (window.PagefindUI) {
-          new PagefindUI({ element: '#search', showSubResults: true });
+      document.addEventListener('DOMContentLoaded', () => {
+        // Initialize Pagefind search safely
+        const searchEl = document.getElementById('search');
+        if (searchEl && typeof PagefindUI !== 'undefined') {
+          new PagefindUI({
+            element: '#search',
+            showSubResults: true,
+            resetStyles: false,
+          });
+        } else if (searchEl) {
+          searchEl.innerHTML =
+            '<p style="margin:0;font-size:0.88rem;color:#64748b;">Search activates automatically after building with Pagefind.</p>';
         }
+
+        // Bilingual filter toggle (Both / English / Odia)
+        const buttons = document.querySelectorAll('[data-set-lang]');
+        buttons.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const lang = btn.getAttribute('data-set-lang') || 'all';
+            document.body.setAttribute('data-lang', lang);
+            buttons.forEach((b) => b.classList.toggle('active', b === btn));
+          });
+        });
       });
     </script>
   </body>
 </html>
-
-<style>
-  body { font-family: 'Inter', 'Noto Sans Oriya', sans-serif; margin: 0; color: #1a202c; line-height: 1.65; }
-  .wrap { max-width: 920px; margin: 0 auto; padding: 1.25rem; }
-  .hero { background: #0b3c6d; color: #fff; padding: 2.5rem 0; }
-  .pill { background: rgba(255,255,255,0.15); padding: 0.3rem 0.75rem; border-radius: 999px; font-size: 0.85rem; font-weight: 600; }
-  .hero h1 { margin: 0.75rem 0 0.5rem; font-size: 2rem; }
-  .search-box { margin: 1rem 0 2rem; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 2rem; }
-  .card-list { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 1rem; }
-  .card { border: 1px solid #e2e8f0; border-radius: 8px; padding: 1rem 1.25rem; }
-  .card h3 { margin: 0.35rem 0; font-size: 1.1rem; color: #0b5cab; }
-  .card a { text-decoration: none; }
-  .tag { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: #2b6cb0; }
-  .footer { border-top: 1px solid #e2e8f0; margin-top: 3rem; font-size: 0.85rem; color: #4a5568; }
-</style>
