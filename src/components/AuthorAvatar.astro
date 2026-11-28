@@ -1,4 +1,6 @@
 ---
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { AUTHOR } from '../config/site';
 
 interface Props {
@@ -6,6 +8,9 @@ interface Props {
 }
 const { size = 'lg' } = Astro.props;
 const px = size === 'lg' ? 96 : 68;
+const hasPortrait = existsSync(
+  join(process.cwd(), 'public', AUTHOR.portraitPath.replace(/^\/+/, ''))
+);
 ---
 
 <div class={`avatar-frame avatar-${size}`}>
@@ -18,16 +23,18 @@ const px = size === 'lg' ? 96 : 68;
     decoding="async"
     class="avatar-emblem"
   />
-  <img
-    src={AUTHOR.portraitPath}
-    alt={AUTHOR.name}
-    width={px}
-    height={px}
-    loading="lazy"
-    decoding="async"
-    class="avatar-photo"
-    onerror="this.style.display='none'"
-  />
+  {hasPortrait && (
+    <img
+      src={AUTHOR.portraitPath}
+      alt={AUTHOR.name}
+      width={px}
+      height={px}
+      loading="lazy"
+      decoding="async"
+      class="avatar-photo"
+      onerror="this.style.display='none'"
+    />
+  )}
 </div>
 
 <style>

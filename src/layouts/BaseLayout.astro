@@ -51,6 +51,7 @@ const ogAltLocale = lang === 'or' ? 'en_IN' : 'or_IN';
       <>
         <link rel="alternate" hreflang={lang} href={canonicalUrl} />
         <link rel="alternate" hreflang={altHrefLang.lang} href={altHrefLang.href} />
+        <link rel="alternate" hreflang="x-default" href={lang === 'en' ? canonicalUrl : altHrefLang.href} />
       </>
     )}
 
