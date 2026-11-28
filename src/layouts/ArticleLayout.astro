@@ -415,6 +415,117 @@ const jsonLd = {
     border-top: 1px solid var(--border);
     margin: 2rem 0;
   }
+  .prose :global(h4) {
+    font-family: 'Plus Jakarta Sans', 'Noto Sans Oriya', system-ui, sans-serif;
+    font-size: 1.02rem;
+    font-weight: 800;
+    line-height: 1.4;
+    color: var(--ink-strong);
+    margin: 1.25rem 0 0.5rem;
+  }
+  .prose :global(.table-scroll) {
+    width: 100%;
+    overflow-x: auto;
+    margin: 1.25rem 0 1.5rem;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .prose :global(table) {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.91rem;
+    line-height: 1.55;
+    margin: 1.25rem 0 1.5rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .prose :global(.table-scroll table) {
+    margin: 0;
+    border: none;
+    border-radius: 0;
+  }
+  .prose :global(thead) {
+    background: var(--primary-soft);
+  }
+  .prose :global(th) {
+    text-align: left;
+    padding: 0.72rem 0.9rem;
+    font-weight: 800;
+    color: var(--ink-strong);
+    border-bottom: 1px solid var(--border-strong);
+    white-space: nowrap;
+  }
+  .prose :global(td) {
+    padding: 0.68rem 0.9rem;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+    color: var(--ink);
+  }
+  .prose :global(tbody tr:last-child td) {
+    border-bottom: none;
+  }
+  .prose :global(tbody tr:nth-child(even)) {
+    background: var(--bg-elevated);
+  }
+  .prose :global(.quick-facts-box) {
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-top: 3px solid var(--primary);
+    border-radius: 14px;
+    padding: 1.15rem 1.35rem;
+    margin: 1rem 0 1.4rem;
+    box-shadow: var(--shadow-sm);
+  }
+  .prose :global(.quick-facts-box ul) {
+    margin: 0;
+    padding-left: 1.25rem;
+  }
+  .prose :global(.quick-facts-box li + li) {
+    margin-top: 0.42rem;
+  }
+  .prose :global(.scope-grid) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    margin: 1rem 0 1.25rem;
+  }
+  .prose :global(.scope-card) {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 1.05rem 1.2rem;
+    box-shadow: var(--shadow-sm);
+  }
+  .prose :global(.scope-card.scope-eligible) {
+    border-top: 3px solid var(--success);
+  }
+  .prose :global(.scope-card.scope-excluded) {
+    border-top: 3px solid var(--danger);
+  }
+  .prose :global(.scope-card h4) {
+    margin-top: 0;
+    margin-bottom: 0.6rem;
+    font-size: 0.98rem;
+  }
+  .prose :global(.scope-card ul) {
+    margin: 0;
+    padding-left: 1.2rem;
+    font-size: 0.94rem;
+    line-height: 1.68;
+  }
+  @media (max-width: 720px) {
+    .prose :global(.scope-grid) {
+      grid-template-columns: 1fr;
+    }
+    .prose :global(table) {
+      display: block;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+  }
 
   /* Sticky Desktop TOC Sidebar */
   .toc-sidebar {
@@ -427,6 +538,8 @@ const jsonLd = {
     border-radius: 16px;
     padding: 1.15rem;
     box-shadow: var(--shadow-sm);
+    max-height: calc(100vh - 112px);
+    overflow-y: auto;
   }
   .toc-title {
     font-size: 0.74rem;
