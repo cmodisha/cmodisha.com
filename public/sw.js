@@ -1,10 +1,10 @@
-const CACHE_NAME = 'cmodisha-v2';
+const CACHE_NAME = 'cmodisha-v3';
 const PRECACHE_URLS = [
   '/',
   '/404.html',
   '/manifest.webmanifest',
   '/favicon.svg',
-  '/images/utkala-quill-mark.png',
+  '/images/utkala-quill-mark.webp',
 ];
 
 self.addEventListener('install', (event) => {

@@ -16,10 +16,10 @@ import { SITE } from '../config/site';
       <div class="not-found-card">
         <div class="nf-emblem-wrap" aria-hidden="true">
           <img
-            src="/images/utkala-quill-mark.png"
+            src="/images/utkala-quill-mark.webp"
             alt=""
-            width="64"
-            height="64"
+            width="68"
+            height="68"
             decoding="async"
             class="nf-emblem"
           />
@@ -90,21 +90,22 @@ import { SITE } from '../config/site';
     box-shadow: var(--shadow-md);
   }
   .nf-emblem-wrap {
-    width: 76px;
-    height: 76px;
+    width: 82px;
+    height: 82px;
     margin: 0 auto 0.9rem;
     border-radius: 20px;
     background: linear-gradient(135deg, #0f4c5c, #072832);
-    border: 2px solid rgba(245, 158, 11, 0.55);
+    border: 2px solid rgba(245, 158, 11, 0.6);
     display: grid;
     place-items: center;
-    padding: 8px;
+    padding: 5px;
     box-shadow: 0 10px 24px rgba(15, 76, 92, 0.25);
   }
   .nf-emblem {
     width: 100%;
     height: 100%;
-    object-fit: contain;
+    object-fit: cover;
+    border-radius: 14px;
     display: block;
   }
   .nf-code {

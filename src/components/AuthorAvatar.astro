@@ -10,7 +10,7 @@ const px = size === 'lg' ? 96 : 68;
 
 <div class={`avatar-frame avatar-${size}`}>
   <img
-    src="/images/utkala-quill-mark.png"
+    src="/images/utkala-quill-mark.webp"
     alt={`${AUTHOR.name} — Common Man Odisha`}
     width={px}
     height={px}
@@ -45,19 +45,23 @@ const px = size === 'lg' ? 96 : 68;
     width: 96px;
     height: 96px;
     border-radius: 24px;
-    padding: 8px;
+    padding: 5px;
   }
   .avatar-sm {
     width: 68px;
     height: 68px;
     border-radius: 18px;
-    padding: 6px;
+    padding: 4px;
   }
   .avatar-emblem {
     width: 100%;
     height: 100%;
-    object-fit: contain;
+    object-fit: cover;
+    border-radius: 17px;
     display: block;
+  }
+  .avatar-sm .avatar-emblem {
+    border-radius: 13px;
   }
   .avatar-photo {
     position: absolute;
