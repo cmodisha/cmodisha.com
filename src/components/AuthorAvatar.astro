@@ -10,7 +10,7 @@ const px = size === 'lg' ? 96 : 68;
 
 <div class={`avatar-frame avatar-${size}`}>
   <img
-    src="/images/cmo-logo-mark.webp"
+    src="/images/cmo-logo-1024-transparent.webp"
     alt={`${AUTHOR.name} — Common Man Odisha`}
     width={px}
     height={px}
@@ -35,33 +35,29 @@ const px = size === 'lg' ? 96 : 68;
     position: relative;
     display: grid;
     place-items: center;
-    background: linear-gradient(135deg, #0f4c5c 0%, #072832 100%);
-    border: 2px solid rgba(245, 158, 11, 0.55);
+    background: linear-gradient(135deg, #fffdf8 0%, #f3ecdc 100%);
+    border: 2.5px solid #d97706;
     overflow: hidden;
     flex-shrink: 0;
-    box-shadow: 0 10px 24px rgba(15, 76, 92, 0.28);
+    box-shadow: inset 0 0 0 2px rgba(15, 76, 92, 0.16), 0 10px 24px rgba(15, 76, 92, 0.25);
   }
   .avatar-lg {
     width: 96px;
     height: 96px;
     border-radius: 24px;
-    padding: 5px;
+    padding: 7px;
   }
   .avatar-sm {
     width: 68px;
     height: 68px;
     border-radius: 18px;
-    padding: 4px;
+    padding: 5px;
   }
   .avatar-emblem {
     width: 100%;
     height: 100%;
-    object-fit: cover;
-    border-radius: 17px;
+    object-fit: contain;
     display: block;
-  }
-  .avatar-sm .avatar-emblem {
-    border-radius: 13px;
   }
   .avatar-photo {
     position: absolute;

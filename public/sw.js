@@ -1,10 +1,10 @@
-const CACHE_NAME = 'cmodisha-v4';
+const CACHE_NAME = 'cmodisha-v5';
 const PRECACHE_URLS = [
   '/',
   '/404.html',
   '/manifest.webmanifest',
   '/favicon.svg',
-  '/images/cmo-logo-mark.webp',
+  '/images/cmo-logo-1024-transparent.webp',
 ];
 
 self.addEventListener('install', (event) => {
