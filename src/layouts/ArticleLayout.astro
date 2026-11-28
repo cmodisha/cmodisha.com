@@ -342,12 +342,16 @@ const jsonLd = {
     cursor: pointer;
   }
   .toc-mobile ol {
+    list-style: none;
     margin: 0.65rem 0 0;
-    padding-left: 1.15rem;
+    padding-left: 0;
     display: flex;
     flex-direction: column;
     gap: 0.35rem;
     font-size: 0.86rem;
+  }
+  .toc-mobile .toc-depth-3 {
+    padding-left: 0.9rem;
   }
   .toc-mobile a {
     color: var(--primary);
@@ -426,6 +430,7 @@ const jsonLd = {
   .prose :global(.table-scroll) {
     width: 100%;
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
     margin: 1.25rem 0 1.5rem;
     border-radius: 12px;
     border: 1px solid var(--border);
@@ -434,8 +439,8 @@ const jsonLd = {
   .prose :global(table) {
     width: 100%;
     border-collapse: collapse;
-    font-size: 0.91rem;
-    line-height: 1.55;
+    font-size: 0.89rem;
+    line-height: 1.52;
     margin: 1.25rem 0 1.5rem;
     background: var(--surface);
     border: 1px solid var(--border);
@@ -446,20 +451,21 @@ const jsonLd = {
     margin: 0;
     border: none;
     border-radius: 0;
+    min-width: 580px;
   }
   .prose :global(thead) {
     background: var(--primary-soft);
   }
   .prose :global(th) {
     text-align: left;
-    padding: 0.72rem 0.9rem;
+    padding: 0.68rem 0.78rem;
     font-weight: 800;
     color: var(--ink-strong);
     border-bottom: 1px solid var(--border-strong);
-    white-space: nowrap;
+    vertical-align: bottom;
   }
   .prose :global(td) {
-    padding: 0.68rem 0.9rem;
+    padding: 0.65rem 0.78rem;
     border-bottom: 1px solid var(--border);
     vertical-align: top;
     color: var(--ink);
@@ -524,6 +530,10 @@ const jsonLd = {
       display: block;
       overflow-x: auto;
       -webkit-overflow-scrolling: touch;
+    }
+    .prose :global(.table-scroll table) {
+      display: table;
+      overflow-x: visible;
     }
   }
 

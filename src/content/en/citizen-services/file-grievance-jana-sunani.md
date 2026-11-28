@@ -36,12 +36,16 @@ If a local office delays your pension, land record, hospital service, or public 
   </ul>
 </div>
 
+<div class="table-scroll">
+
 | Channel | Official Access / Number | Account Needed? | Documents & Limits | Best For |
 | :--- | :--- | :--- | :--- | :--- |
 | **Online Web Portal** | [janasunani.odisha.gov.in](https://janasunani.odisha.gov.in/) | Optional (**Skip Login** + OTP, or full account) | Up to 2,000 chars; PDF/JPG/PNG (max 5 MB) | Detailed complaints, proofs, tracking & CM appointments |
 | **Mobile App** | Jana Sunani Odisha (Android & iOS) | Optional (**Skip Login** + OTP, or Sign In) | Photo/document upload in PDF/JPG/PNG (max 5 MB) | Filing & checking status on the go |
 | **WhatsApp Service** | `6370951930` (Send `"Hi"`) | No (interactive chat menu) | Guided chat prompts | Quick mobile registration & status check |
-| **Sanjog Helpline** | `155335` / `1800 345 6770` ([sanjoghelpline.odisha.gov.in](https://sanjoghelpline.odisha.gov.in/)) | No (agent-assisted call) | Verbal summary logged by executive | Citizens without internet or needing voice support |
+| **Sanjog Helpline** | [`155335`](tel:155335) / [`1800 345 6770`](tel:18003456770) ([sanjoghelpline.odisha.gov.in](https://sanjoghelpline.odisha.gov.in/)) | No (agent-assisted call) | Verbal summary logged by executive | Citizens without internet or needing voice support |
+
+</div>
 
 ## 2. Scope: What You Can (and Cannot) File on Jana Sunani
 
@@ -122,11 +126,9 @@ Booking an in-person Chief Minister's Grievance Appointment follows a separate p
 5. Fill in your personal details (full name, age, gender, district, address, email), select and enter your **ID Proof** number, pick the **Category**, **Sub-Category**, and **Department**, and write a concise **Subject** (maximum **100 characters**).
 6. Accept the declaration, submit, and **download your Acknowledgement Slip** (available in **English and Odia**).
 7. **On the Appointment Day:** Carry both the printed/downloaded **Acknowledgement Slip** and the **original ID proof** listed in your application to the venue at your scheduled slot.
-
-#### Important Rules to Remember
-
-- **Check Receipt / Status:** Re-download or check your appointment anytime via **Get your Acknowledgement Receipt** on the homepage using your Acknowledgement Number.
-- **3-Month Cooldown Rule:** Once you meet the Chief Minister on your scheduled date, you **cannot apply for another meeting within 3 months**. If you miss a fixed slot, you may apply again for the next available slot.
+8. **Important Rules to Remember:**
+   - **Check Receipt / Status:** Re-download or check your appointment anytime via **Get your Acknowledgement Receipt** on the homepage using your Acknowledgement Number.
+   - **3-Month Cooldown Rule:** Once you meet the Chief Minister on your scheduled date, you **cannot apply for another meeting within 3 months**. If you miss a fixed slot, you may apply again for the next available slot.
 
 ## 5. How to Track Status & Escalate Unresolved Complaints
 
@@ -153,8 +155,8 @@ Booking an in-person Chief Minister's Grievance Appointment follows a separate p
 
 ## 8. Essential Emergency & Citizen Helplines in Odisha
 
-- **Police / Fire / Medical Emergency:** `112`
-- **Cyber Fraud & UPI Scam Reporting:** `1930` (Call immediately within the first golden hour)
-- **Ambulance Service:** `108` (General) / `102` (Janani)
-- **Women Helpline:** `181`
-- **Electricity Supply Issues:** `1912`
+- **Police / Fire / Medical Emergency:** [`112`](tel:112)
+- **Cyber Fraud & UPI Scam Reporting:** [`1930`](tel:1930) (Call immediately within the first golden hour)
+- **Ambulance Service:** [`108`](tel:108) (General) / [`102`](tel:102) (Janani)
+- **Women Helpline:** [`181`](tel:181)
+- **Electricity Supply Issues:** [`1912`](tel:1912)
