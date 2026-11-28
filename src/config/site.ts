@@ -92,6 +92,7 @@ export const CATEGORY_LABELS: Record<string, { en: string; or: string }> = {
   'health-alerts': { en: 'Health Alerts', or: 'ସ୍ୱାସ୍ଥ୍ୟ ସତର୍କତା' },
   'citizen-services': { en: 'Citizen Services', or: 'ନାଗରିକ ସେବା' },
   'disaster-prep': { en: 'Disaster Preparedness', or: 'ବିପର୍ଯ୍ୟୟ ପ୍ରସ୍ତୁତି' },
+  'culture-heritage': { en: 'Culture & Heritage', or: 'ସଂସ୍କୃତି ଓ ଐତିହ୍ୟ' },
 };
 
 export const GOLDEN_HOUR_STEPS: GoldenHourStep[] = [
