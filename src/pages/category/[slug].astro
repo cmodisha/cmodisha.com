@@ -1,0 +1,195 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ContributeCallout from '../../components/ContributeCallout.astro';
+import { SITE } from '../../config/site';
+import {
+  formatCategory,
+  formatPostDate,
+  getPostHref,
+  getPostSummary,
+  getPostTimestamp,
+  getReadingMinutes,
+  getSortedCollections,
+} from '../../lib/content';
+
+export async function getStaticPaths() {
+  const { enPosts, orPosts } = await getSortedCollections();
+  const slugs = Array.from(
+    new Set([...enPosts, ...orPosts].map((p) => p.data.category).filter(Boolean))
+  );
+
+  return slugs.map((slug) => ({
+    params: { slug },
+    props: {
+      slug,
+      enEntries: enPosts.filter((p) => p.data.category === slug),
+      orEntries: orPosts.filter((p) => p.data.category === slug),
+    },
+  }));
+}
+
+const { slug, enEntries, orEntries } = Astro.props;
+const labelEn = formatCategory(slug, 'en');
+const labelOr = formatCategory(slug, 'or');
+---
+
+<BaseLayout
+  title={`${labelEn} (${labelOr}) | ${SITE.name}`}
+  description={`Browse English and Odia articles and citizen awareness guides under ${labelEn} on Common Man Odisha.`}
+  lang="en"
+  canonicalPath={`/category/${slug}/`}
+  showLangSwitcher={true}
+  initialBodyLang="all"
+>
+  <main id="main-content">
+    <section class="cat-hero">
+      <div class="container">
+        <div class="cat-kicker">Category Archive · ବିଭାଗ</div>
+        <h1 class="serif">
+          <span class="only-en">{labelEn}</span>
+          <span class="only-en only-or"> · </span>
+          <span class="odia only-or">{labelOr}</span>
+        </h1>
+        <p>
+          All published English and Odia guides filed under <strong>{labelEn}</strong>.
+        </p>
+        <div class="cat-actions">
+          <a href="/en/" class="btn btn-ghost">English Archive</a>
+          <a href="/or/" class="btn btn-ghost odia">ଓଡ଼ିଆ ସଂଗ୍ରହ</a>
+          <a href="/" class="btn btn-accent">← Home</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="grid-2">
+          <!-- English Column -->
+          <div class="card only-en">
+            <div class="col-head">
+              <h2 class="serif">English ({enEntries.length})</h2>
+            </div>
+            <div class="col-list">
+              {enEntries.length > 0 ? (
+                enEntries.map((post) => (
+                  <a href={getPostHref('en', post)} class="cat-post">
+                    <div class="cat-post-meta">
+                      {getReadingMinutes(post)} min read · {formatPostDate(getPostTimestamp(post), 'en')}
+                    </div>
+                    <h3 class="serif">{post.data.title}</h3>
+                    <p>{getPostSummary(post)}</p>
+                  </a>
+                ))
+              ) : (
+                <p class="empty-note">No English posts in this category yet.</p>
+              )}
+            </div>
+          </div>
+
+          <!-- Odia Column -->
+          <div class="card only-or">
+            <div class="col-head">
+              <h2 class="odia">ଓଡ଼ିଆ ({orEntries.length})</h2>
+            </div>
+            <div class="col-list">
+              {orEntries.length > 0 ? (
+                orEntries.map((post) => (
+                  <a href={getPostHref('or', post)} class="cat-post odia">
+                    <div class="cat-post-meta">
+                      {getReadingMinutes(post)} ମିନିଟ୍ ପଠନ · {formatPostDate(getPostTimestamp(post), 'or')}
+                    </div>
+                    <h3>{post.data.title}</h3>
+                    <p>{getPostSummary(post)}</p>
+                  </a>
+                ))
+              ) : (
+                <p class="empty-note odia">ଏହି ବିଭାଗରେ ଏପର୍ଯ୍ୟନ୍ତ କୌଣସି ଓଡ଼ିଆ ଆଲେଖ୍ୟ ନାହିଁ।</p>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <ContributeCallout lang="all" />
+  </main>
+</BaseLayout>
+
+<style>
+  .cat-hero {
+    background: linear-gradient(135deg, #06212a 0%, #093240 55%, #071e28 100%);
+    color: #f8fafc;
+    padding: 2.9rem 0;
+    border-bottom: 3px solid var(--accent);
+  }
+  .cat-kicker {
+    font-size: 0.74rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #99f6e4;
+    margin-bottom: 0.45rem;
+  }
+  .cat-hero h1 {
+    margin: 0 0 0.55rem;
+    font-size: clamp(1.65rem, 3.4vw, 2.4rem);
+  }
+  .cat-hero p {
+    margin: 0 0 1.2rem;
+    color: #cbd5e1;
+  }
+  .cat-actions {
+    display: flex;
+    gap: 0.55rem;
+    flex-wrap: wrap;
+  }
+  .col-head {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 0.7rem;
+    margin-bottom: 1rem;
+  }
+  .col-head h2 {
+    margin: 0;
+    font-size: 1.2rem;
+    color: var(--ink-strong);
+  }
+  .col-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+  }
+  .cat-post {
+    display: block;
+    padding: 1rem;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--surface-solid);
+    text-decoration: none;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+  .cat-post:hover {
+    border-color: var(--accent-deep);
+    background: var(--accent-soft);
+  }
+  .cat-post-meta {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 0.3rem;
+  }
+  .cat-post h3 {
+    margin: 0 0 0.35rem;
+    font-size: 1.05rem;
+    color: var(--ink-strong);
+  }
+  .cat-post p {
+    margin: 0;
+    font-size: 0.88rem;
+    color: var(--muted);
+  }
+  .empty-note {
+    color: var(--muted);
+    font-size: 0.9rem;
+    margin: 0;
+  }
+</style>

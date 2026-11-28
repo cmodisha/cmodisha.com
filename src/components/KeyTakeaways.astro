@@ -21,7 +21,10 @@ const heading = lang === 'or' ? 'ମୁଖ୍ୟ ତଥ୍ୟ (Quick Summary)' :
 
   {helpline && (
     <div class="helpline-bar">
-      <span><strong>{helpline.label}:</strong> <a href={`tel:${helpline.number}`}>{helpline.number}</a></span>
+      <span>
+        <strong>{helpline.label}:</strong>{' '}
+        <a href={`tel:${helpline.number}`} class="helpline-num">{helpline.number}</a>
+      </span>
       {helpline.officialUrl && (
         <a href={helpline.officialUrl} target="_blank" rel="noopener noreferrer" class="official-btn">
           {lang === 'or' ? 'ଅଫିସିଆଲ୍ ୱେବସାଇଟ୍ ↗' : 'Official Portal ↗'}
@@ -33,43 +36,58 @@ const heading = lang === 'or' ? 'ମୁଖ୍ୟ ତଥ୍ୟ (Quick Summary)' :
 
 <style>
   .summary-box {
-    background: #f4f8fb;
-    border-left: 4px solid #0b5cab;
-    padding: 1rem 1.25rem;
-    border-radius: 6px;
-    margin: 1.25rem 0 1.75rem;
+    background: var(--primary-soft);
+    border: 1px solid var(--border-strong);
+    border-left: 4px solid var(--primary);
+    padding: 1.15rem 1.35rem;
+    border-radius: 14px;
+    margin: 1.25rem 0 1.85rem;
   }
   .summary-title {
-    margin: 0 0 0.6rem;
-    font-size: 1.05rem;
-    color: #0b3c6d;
+    margin: 0 0 0.65rem;
+    font-size: 1.02rem;
+    font-weight: 800;
+    color: var(--ink-strong);
   }
   .summary-list {
     margin: 0;
-    padding-left: 1.2rem;
-    line-height: 1.6;
+    padding-left: 1.25rem;
+    line-height: 1.65;
+    color: var(--ink);
+  }
+  .summary-list li + li {
+    margin-top: 0.35rem;
   }
   .helpline-bar {
-    margin-top: 0.9rem;
-    padding-top: 0.75rem;
-    border-top: 1px solid #d8e3ee;
+    margin-top: 1rem;
+    padding-top: 0.85rem;
+    border-top: 1px solid var(--border);
     display: flex;
     flex-wrap: wrap;
     gap: 0.75rem;
     justify-content: space-between;
     align-items: center;
-    font-size: 0.95rem;
+    font-size: 0.92rem;
+  }
+  .helpline-num {
+    font-weight: 800;
+    color: var(--primary);
+    text-decoration: none;
   }
   .official-btn {
-    background: #0b5cab;
-    color: #fff;
-    padding: 0.35rem 0.75rem;
-    border-radius: 4px;
+    background: var(--primary);
+    color: #ffffff;
+    padding: 0.4rem 0.85rem;
+    border-radius: 9px;
     text-decoration: none;
-    font-weight: 600;
+    font-weight: 700;
+    font-size: 0.84rem;
+  }
+  html[data-theme='dark'] .official-btn {
+    background: #0d9488;
   }
   @media print {
     .official-btn { display: none; }
-    .summary-box { border: 1px solid #999; background: #fff; }
+    .summary-box { border: 1px solid #999999; background: #ffffff; }
   }
 </style>

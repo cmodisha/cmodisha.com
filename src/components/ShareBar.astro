@@ -1,0 +1,117 @@
+---
+interface Props {
+  title: string;
+  url: string;
+  lang: 'en' | 'or';
+  position?: 'top' | 'bottom';
+}
+
+const { title, url, lang, position = 'bottom' } = Astro.props;
+const waHref = `https://wa.me/?text=${encodeURIComponent(`${title}\n${url}`)}`;
+---
+
+<div class={`share-bar share-bar-${position} no-print`} data-pagefind-ignore>
+  <span class="share-label">
+    {lang === 'or' ? 'ସେୟାର କରନ୍ତୁ:' : 'Share this guide:'}
+  </span>
+
+  <div class="share-buttons">
+    <a
+      href={waHref}
+      target="_blank"
+      rel="noopener noreferrer"
+      class="share-btn share-wa"
+      aria-label={lang === 'or' ? 'WhatsApp ରେ ସେୟାର କରନ୍ତୁ' : 'Share on WhatsApp'}
+    >
+      💬 {lang === 'or' ? 'WhatsApp' : 'WhatsApp'}
+    </a>
+
+    <button
+      type="button"
+      class="share-btn share-copy"
+      data-share-copy={url}
+      data-copied-label={lang === 'or' ? 'ଲିଙ୍କ୍ କପି ହେଲା!' : 'Link Copied!'}
+    >
+      🔗 {lang === 'or' ? 'ଲିଙ୍କ୍ କପି କରନ୍ତୁ' : 'Copy Link'}
+    </button>
+
+    <button
+      type="button"
+      class="share-btn share-native"
+      data-share-native-title={title}
+      data-share-native-url={url}
+      hidden
+    >
+      📤 {lang === 'or' ? 'ସେୟାର' : 'Share'}
+    </button>
+
+    <button type="button" class="share-btn share-print" onclick="window.print()">
+      🖨️ {lang === 'or' ? 'ପ୍ରିଣ୍ଟ / PDF' : 'Print / PDF'}
+    </button>
+  </div>
+</div>
+
+<style>
+  .share-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    padding: 0.85rem 1rem;
+    border-radius: 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+  .share-bar-top {
+    margin: 1rem 0 1.4rem;
+  }
+  .share-bar-bottom {
+    margin: 2rem 0 0.5rem;
+  }
+  .share-label {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  .share-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+  .share-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.44rem 0.82rem;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: var(--surface-solid);
+    color: var(--ink);
+    font-size: 0.8rem;
+    font-weight: 700;
+    font-family: inherit;
+    text-decoration: none;
+    cursor: pointer;
+    transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+  }
+  .share-btn:hover {
+    transform: translateY(-1px);
+    border-color: var(--primary);
+  }
+  .share-wa {
+    background: #15803d;
+    border-color: #15803d;
+    color: #ffffff;
+  }
+  .share-wa:hover {
+    background: #166534;
+    border-color: #166534;
+    color: #ffffff;
+  }
+  .share-btn.is-copied {
+    border-color: var(--success);
+    background: var(--success-soft);
+    color: var(--success);
+  }
+</style>

@@ -1,25 +1,44 @@
 ---
 import { getCollection, render } from 'astro:content';
 import ArticleLayout from '../../layouts/ArticleLayout.astro';
+import { getPostSlug, getReadingMinutes } from '../../lib/content';
 
 export async function getStaticPaths() {
   const enPosts = await getCollection('en');
   const orPosts = await getCollection('or');
 
+  const enSlugSet = new Set(enPosts.map((e) => getPostSlug(e)));
+  const orSlugSet = new Set(orPosts.map((e) => getPostSlug(e)));
+
   return [
-    ...enPosts.map((entry) => ({
-      params: { lang: 'en', slug: entry.id },
-      props: { entry },
-    })),
-    ...orPosts.map((entry) => ({
-      params: { lang: 'or', slug: entry.id },
-      props: { entry },
-    })),
+    ...enPosts.map((entry) => {
+      const slug = getPostSlug(entry);
+      const tSlug = entry.data.translationSlug?.replace(/^\/+|\/+$/g, '') || '';
+      return {
+        params: { lang: 'en', slug },
+        props: {
+          entry,
+          hasTranslation: Boolean(tSlug && orSlugSet.has(tSlug)),
+        },
+      };
+    }),
+    ...orPosts.map((entry) => {
+      const slug = getPostSlug(entry);
+      const tSlug = entry.data.translationSlug?.replace(/^\/+|\/+$/g, '') || '';
+      return {
+        params: { lang: 'or', slug },
+        props: {
+          entry,
+          hasTranslation: Boolean(tSlug && enSlugSet.has(tSlug)),
+        },
+      };
+    }),
   ];
 }
 
-const { entry } = Astro.props;
-const { Content } = await render(entry);
+const { entry, hasTranslation } = Astro.props;
+const { Content, headings } = await render(entry);
+const readingMinutes = getReadingMinutes(entry);
 ---
 
 <ArticleLayout
@@ -29,8 +48,11 @@ const { Content } = await render(entry);
   category={entry.data.category}
   updatedDate={entry.data.updatedDate}
   translationSlug={entry.data.translationSlug}
+  hasTranslation={hasTranslation}
   keyTakeaways={entry.data.keyTakeaways}
   helpline={entry.data.helpline}
+  headings={headings}
+  readingMinutes={readingMinutes}
 >
   <Content />
 </ArticleLayout>

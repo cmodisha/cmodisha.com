@@ -1,0 +1,171 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ContributeCallout from '../../components/ContributeCallout.astro';
+import { SITE } from '../../config/site';
+import {
+  formatCategory,
+  formatPostDate,
+  getPostHref,
+  getPostSummary,
+  getPostTimestamp,
+  getReadingMinutes,
+  getSortedCollections,
+} from '../../lib/content';
+
+const { orPosts } = await getSortedCollections();
+const categories = Array.from(new Set(orPosts.map((p) => p.data.category).filter(Boolean)));
+---
+
+<BaseLayout
+  title={`ଓଡ଼ିଆ ଆଲେଖ୍ୟ ଓ ନାଗରିକ ମାର୍ଗଦର୍ଶିକା | ${SITE.name} (${SITE.domain})`}
+  description="ଓଡ଼ିଶାର ସାମାଜିକ ବିଷୟ, ସୃଜନଶୀଳ ଲେଖା ଏବଂ ସରଳ ସରକାରୀ ସେବା ମାର୍ଗଦର୍ଶିକାଗୁଡ଼ିକର ଓଡ଼ିଆ ସଂଗ୍ରହ।"
+  lang="or"
+  canonicalPath="/or/"
+  initialBodyLang="or"
+>
+  <main id="main-content" class="odia">
+    <section class="archive-hero">
+      <div class="container">
+        <div class="archive-kicker">ଓଡ଼ିଆ ସଂଗ୍ରହ · Common Man Odisha</div>
+        <h1>ଓଡ଼ିଆ ଆଲେଖ୍ୟ ଓ ନାଗରିକ ମାର୍ଗଦର୍ଶିକା</h1>
+        <p>
+          ଓଡ଼ିଶାର ସାଧାରଣ ନାଗରିକଙ୍କ ପାଇଁ ସୃଜନଶୀଳ ଲେଖା, ସାମାଜିକ ସଚେତନତା ଏବଂ ସରଳ ସରକାରୀ ସେବା
+          ମାର୍ଗଦର୍ଶିକା।
+        </p>
+        <div class="archive-switch">
+          <a href="/en/" class="btn btn-accent">Read English Archive →</a>
+          <a href="/" class="btn btn-ghost">← ମୁଖ୍ୟ ପୃଷ୍ଠା</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="filter-bar" role="group" aria-label="ବିଭାଗ ଅନୁସାରେ ଓଡ଼ିଆ ଆଲେଖ୍ୟ ବାଛନ୍ତୁ">
+          <button type="button" class="filter-pill active" data-archive-cat="all" aria-pressed="true">
+            ସମସ୍ତ ({orPosts.length})
+          </button>
+          {categories.map((cat) => (
+            <button type="button" class="filter-pill" data-archive-cat={cat} aria-pressed="false">
+              {formatCategory(cat, 'or')}
+            </button>
+          ))}
+        </div>
+
+        <div class="grid-2">
+          {orPosts.map((post) => {
+            const summary = getPostSummary(post);
+            const readMin = getReadingMinutes(post);
+            const dateLabel = formatPostDate(getPostTimestamp(post), 'or');
+            return (
+              <a
+                href={getPostHref('or', post)}
+                class="card archive-card"
+                data-item-cat={post.data.category}
+              >
+                <div class="archive-meta">
+                  <span class="archive-cat">{formatCategory(post.data.category, 'or')}</span>
+                  <span>
+                    {readMin} ମିନିଟ୍ ପଠନ{dateLabel ? ` · ${dateLabel}` : ''}
+                  </span>
+                </div>
+                <h2 class="archive-title">{post.data.title}</h2>
+                {summary && <p class="archive-summary">{summary}</p>}
+                <span class="archive-cta">ସମ୍ପୂର୍ଣ୍ଣ ପଢ଼ନ୍ତୁ →</span>
+              </a>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+
+    <ContributeCallout lang="or" />
+  </main>
+
+  <script is:inline>
+    document.addEventListener('DOMContentLoaded', () => {
+      const pills = document.querySelectorAll('[data-archive-cat]');
+      const cards = document.querySelectorAll('[data-item-cat]');
+      pills.forEach((pill) => {
+        pill.addEventListener('click', () => {
+          const cat = pill.getAttribute('data-archive-cat') || 'all';
+          pills.forEach((p) => {
+            const active = p === pill;
+            p.classList.toggle('active', active);
+            p.setAttribute('aria-pressed', String(active));
+          });
+          cards.forEach((card) => {
+            const show = cat === 'all' || card.getAttribute('data-item-cat') === cat;
+            card.style.display = show ? '' : 'none';
+          });
+        });
+      });
+    });
+  </script>
+</BaseLayout>
+
+<style>
+  .archive-hero {
+    background: linear-gradient(135deg, #06212a 0%, #093240 55%, #071e28 100%);
+    color: #f8fafc;
+    padding: 3rem 0;
+    border-bottom: 3px solid var(--accent);
+  }
+  .archive-kicker {
+    font-size: 0.76rem;
+    font-weight: 800;
+    color: #99f6e4;
+    margin-bottom: 0.5rem;
+  }
+  .archive-hero h1 {
+    margin: 0 0 0.6rem;
+    font-size: clamp(1.65rem, 3.4vw, 2.35rem);
+  }
+  .archive-hero p {
+    margin: 0 0 1.25rem;
+    color: #cbd5e1;
+    max-width: 60ch;
+  }
+  .archive-switch {
+    display: flex;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+  }
+  .archive-card {
+    display: flex;
+    flex-direction: column;
+    text-decoration: none;
+  }
+  .archive-meta {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 0.5rem;
+  }
+  .archive-cat {
+    font-weight: 800;
+    color: var(--accent-deep);
+  }
+  .archive-title {
+    margin: 0 0 0.45rem;
+    font-size: 1.18rem;
+    line-height: 1.4;
+    color: var(--ink-strong);
+  }
+  .archive-summary {
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+  .archive-cta {
+    margin-top: auto;
+    padding-top: 0.95rem;
+    font-size: 0.84rem;
+    font-weight: 800;
+    color: var(--primary);
+  }
+</style>

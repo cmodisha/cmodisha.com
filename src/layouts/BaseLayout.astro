@@ -1,0 +1,648 @@
+---
+import '../styles/global.css';
+import { AUTHOR, SITE } from '../config/site';
+
+interface Props {
+  title: string;
+  description?: string;
+  lang?: 'en' | 'or';
+  canonicalPath?: string;
+  ogType?: 'website' | 'article';
+  jsonLd?: Record<string, unknown>;
+  includePagefind?: boolean;
+  showLangSwitcher?: boolean;
+  initialBodyLang?: 'all' | 'en' | 'or';
+  altHrefLang?: { lang: 'en' | 'or'; href: string };
+}
+
+const {
+  title,
+  description = SITE.description,
+  lang = 'en',
+  canonicalPath = Astro.url.pathname,
+  ogType = 'website',
+  jsonLd,
+  includePagefind = false,
+  showLangSwitcher = false,
+  initialBodyLang = 'all',
+  altHrefLang,
+} = Astro.props;
+
+const canonicalUrl = new URL(canonicalPath, SITE.url).toString();
+const ogLocale = lang === 'or' ? 'or_IN' : 'en_IN';
+const ogAltLocale = lang === 'or' ? 'en_IN' : 'or_IN';
+---
+
+<!doctype html>
+<html lang={lang} data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="author" content={AUTHOR.name} />
+    <meta name="theme-color" content={SITE.themeColor} />
+    <link rel="canonical" href={canonicalUrl} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="alternate" type="application/rss+xml" title={SITE.rssTitle} href={SITE.rssPath} />
+    {altHrefLang && (
+      <>
+        <link rel="alternate" hreflang={lang} href={canonicalUrl} />
+        <link rel="alternate" hreflang={altHrefLang.lang} href={altHrefLang.href} />
+      </>
+    )}
+
+    <!-- OpenGraph -->
+    <meta property="og:type" content={ogType} />
+    <meta property="og:site_name" content={`${SITE.name} (${SITE.domain})`} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:image" content={SITE.ogImage} />
+    <meta property="og:image:width" content={String(SITE.ogImageWidth)} />
+    <meta property="og:image:height" content={String(SITE.ogImageHeight)} />
+    <meta property="og:locale" content={ogLocale} />
+    <meta property="og:locale:alternate" content={ogAltLocale} />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={SITE.ogImage} />
+
+    <!-- Structured Data -->
+    {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
+
+    <!-- Early Theme Hydration (zero FOUC) -->
+    <script is:inline>
+      (function () {
+        try {
+          var savedTheme = localStorage.getItem('cmodisha-theme');
+          var prefersDark =
+            window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var theme =
+            savedTheme === 'dark' || savedTheme === 'light'
+              ? savedTheme
+              : prefersDark
+                ? 'dark'
+                : 'light';
+          document.documentElement.setAttribute('data-theme', theme);
+        } catch (_) {}
+      })();
+    </script>
+
+    {includePagefind && (
+      <>
+        <link href="/pagefind/pagefind-ui.css" rel="stylesheet" />
+        <script src="/pagefind/pagefind-ui.js" is:inline></script>
+      </>
+    )}
+
+    <slot name="head" />
+  </head>
+
+  <body data-lang={initialBodyLang} id="top">
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    <div id="scroll-progress" class="scroll-progress" aria-hidden="true"></div>
+
+    <!-- Top Emergency Ticker -->
+    <div class="top-ticker no-print" role="region" aria-label="Emergency Odisha Helplines" data-pagefind-ignore>
+      <div class="container ticker-inner">
+        <div class="ticker-item">
+          <span class="pulse-dot" aria-hidden="true"></span>
+          <span class="only-en">UPI / Cyber Fraud? Call</span>
+          <span class="odia only-or">ସାଇବର / UPI ଠକେଇ?</span>
+          <a href="tel:1930" class="ticker-tel">1930</a>
+        </div>
+        <div class="ticker-item">
+          <span class="only-en">CM Grievance:</span>
+          <span class="odia only-or">ଜନ ଶୁଣାଣି:</span>
+          <a href="tel:155335" class="ticker-tel">155335</a>
+          <span aria-hidden="true">·</span>
+          <span class="only-en">Emergency:</span>
+          <span class="odia only-or">ଜରୁରୀକାଳୀନ:</span>
+          <a href="tel:112" class="ticker-tel">112</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sticky Glass Header -->
+    <header class="site-header no-print" data-pagefind-ignore>
+      <div class="container">
+        <div class="nav-bar">
+          <a href="/" class="brand">
+            <div class="brand-mark serif" aria-hidden="true">CM</div>
+            <div class="brand-text">
+              <div class="brand-name">{SITE.name}</div>
+              <div class="brand-sub odia">ସାଧାରଣ ମଣିଷର କଥା · {SITE.domain}</div>
+            </div>
+          </a>
+
+          <nav class="nav-links" aria-label="Primary navigation">
+            <a href="/en/">English</a>
+            <a href="/or/" class="odia">ଓଡ଼ିଆ</a>
+            <a href="/#portals">Portals</a>
+            <a href="/#golden-hour">1930 Tool</a>
+            <a href="/#helplines">Helplines</a>
+            <a href="/contribute/">Contribute</a>
+            <a href="/#about">Author</a>
+          </nav>
+
+          <div class="header-controls">
+            {showLangSwitcher && (
+              <div class="lang-switch" role="group" aria-label="Language filter">
+                <button type="button" class="lang-btn active" data-set-lang="all" aria-pressed="true">
+                  Both / ଉଭୟ
+                </button>
+                <button type="button" class="lang-btn" data-set-lang="en" aria-pressed="false">
+                  English
+                </button>
+                <button type="button" class="lang-btn odia" data-set-lang="or" aria-pressed="false">
+                  ଓଡ଼ିଆ
+                </button>
+              </div>
+            )}
+
+            <button
+              type="button"
+              id="theme-toggle"
+              class="theme-btn"
+              aria-label="Switch color theme"
+              title="Toggle Light / Dark Mode"
+            >
+              <span id="theme-icon" aria-hidden="true">🌙</span>
+            </button>
+          </div>
+        </div>
+
+        <nav class="mobile-nav" aria-label="Quick navigation">
+          <a href="/">Home</a>
+          <a href="/en/">English</a>
+          <a href="/or/" class="odia">ଓଡ଼ିଆ</a>
+          <a href="/#portals">Portals</a>
+          <a href="/#golden-hour">1930 Tool</a>
+          <a href="/#helplines">Helplines</a>
+          <a href="/contribute/">Contribute</a>
+          <a href="/#about">Author</a>
+        </nav>
+      </div>
+    </header>
+
+    <slot />
+
+    <!-- Shared Footer -->
+    <footer class="site-footer no-print" data-pagefind-ignore>
+      <div class="container footer-grid">
+        <div>
+          <div class="footer-brand">{SITE.name} ({SITE.domain})</div>
+          <p class="disclaimer only-en">
+            <strong>Independent Non-Government Portal:</strong> {SITE.name} is an independent citizen
+            awareness and creative writing initiative founded and managed by {AUTHOR.name}. This
+            website is <strong>not</strong> affiliated with, endorsed by, or connected to the
+            Government of Odisha or any government agency. All guides and official links are shared
+            purely for public education and citizen convenience.
+          </p>
+          <p class="disclaimer odia only-or">
+            <strong>ସ୍ୱାଧୀନ ଅଣ-ସରକାରୀ ପୋର୍ଟାଲ୍:</strong> {SITE.name} ({SITE.domain}) ଶ୍ରୀ ରମେଶ
+            ବିଶ୍ୱାଳଙ୍କ ଦ୍ୱାରା ପରିଚାଳିତ ଏକ ସ୍ୱାଧୀନ ନାଗରିକ ସଚେତନତା ଓ ସୃଜନଶୀଳ ଲେଖା ପ୍ଲାଟଫର୍ମ। ଏହା
+            ଓଡ଼ିଶା ସରକାର କିମ୍ବା କୌଣସି ସରକାରୀ ସଂସ୍ଥାର ଅଧିକୃତ ୱେବସାଇଟ୍ <strong>ନୁହେଁ</strong>।
+          </p>
+
+          <div class="footer-links">
+            <a href="/en/">English Archive</a>
+            <a href="/or/" class="odia">ଓଡ଼ିଆ ସଂଗ୍ରହ</a>
+            <a href="/contribute/">Share a Story</a>
+            <a href={SITE.rssPath}>Subscribe via RSS</a>
+            {SITE.newsletterUrl && (
+              <a href={SITE.newsletterUrl} target="_blank" rel="noopener noreferrer">
+                Newsletter ↗
+              </a>
+            )}
+          </div>
+        </div>
+
+        <div class="footer-right">
+          <a href="#top" class="back-to-top" id="back-to-top">↑ Back to Top</a>
+          <div>© {new Date().getFullYear()} {AUTHOR.name}</div>
+          <div class="odia" style="color:#94a3b8;font-size:0.8rem;">
+            ଓଡ଼ିଶାର ସାଧାରଣ ନାଗରିକଙ୍କ ପାଇଁ ସମର୍ପିତ
+          </div>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Shared Site Script -->
+    <script is:inline>
+      document.addEventListener('DOMContentLoaded', () => {
+        /* 1. Scroll Progress Bar */
+        const progressEl = document.getElementById('scroll-progress');
+        const updateScroll = () => {
+          if (!progressEl) return;
+          const scrollTop = window.scrollY || document.documentElement.scrollTop;
+          const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+          const pct =
+            docHeight > 0 ? Math.min(100, Math.max(0, (scrollTop / docHeight) * 100)) : 0;
+          progressEl.style.width = pct + '%';
+        };
+        window.addEventListener('scroll', updateScroll, { passive: true });
+        updateScroll();
+
+        /* 2. Light / Dark Mode Toggle */
+        const themeBtn = document.getElementById('theme-toggle');
+        const themeIcon = document.getElementById('theme-icon');
+        const syncThemeIcon = () => {
+          const current = document.documentElement.getAttribute('data-theme') || 'light';
+          if (themeIcon) themeIcon.textContent = current === 'dark' ? '☀️' : '🌙';
+          if (themeBtn) {
+            themeBtn.setAttribute(
+              'aria-label',
+              current === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
+            );
+          }
+        };
+        syncThemeIcon();
+        themeBtn?.addEventListener('click', () => {
+          const current = document.documentElement.getAttribute('data-theme') || 'light';
+          const next = current === 'dark' ? 'light' : 'dark';
+          document.documentElement.setAttribute('data-theme', next);
+          try { localStorage.setItem('cmodisha-theme', next); } catch (_) {}
+          syncThemeIcon();
+        });
+
+        /* 3. Bilingual Filter Toggle + documentElement.lang Sync */
+        const langButtons = document.querySelectorAll('[data-set-lang]');
+        if (langButtons.length > 0) {
+          const applyLang = (lang) => {
+            const valid = lang === 'en' || lang === 'or' ? lang : 'all';
+            document.body.setAttribute('data-lang', valid);
+            document.documentElement.lang = valid === 'or' ? 'or' : 'en';
+            langButtons.forEach((btn) => {
+              const active = btn.getAttribute('data-set-lang') === valid;
+              btn.classList.toggle('active', active);
+              btn.setAttribute('aria-pressed', String(active));
+            });
+          };
+          try {
+            const savedLang = localStorage.getItem('cmodisha-lang');
+            if (savedLang) applyLang(savedLang);
+          } catch (_) {}
+          langButtons.forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const lang = btn.getAttribute('data-set-lang') || 'all';
+              applyLang(lang);
+              try { localStorage.setItem('cmodisha-lang', lang); } catch (_) {}
+            });
+          });
+        }
+
+        /* 4. Universal Copy Helper (ShareBar & Copy Buttons) */
+        const copyText = async (text) => {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            try {
+              await navigator.clipboard.writeText(text);
+              return true;
+            } catch (_) {}
+          }
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          let ok = false;
+          try { ok = document.execCommand('copy'); } catch (_) {}
+          document.body.removeChild(ta);
+          return ok;
+        };
+
+        document.querySelectorAll('[data-share-copy]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const text = btn.getAttribute('data-share-copy') || window.location.href;
+            const copiedLabel = btn.getAttribute('data-copied-label') || 'Link Copied!';
+            if (await copyText(text)) {
+              const prev = btn.textContent;
+              btn.textContent = '✓ ' + copiedLabel;
+              btn.classList.add('is-copied');
+              setTimeout(() => {
+                btn.textContent = prev || 'Copy Link';
+                btn.classList.remove('is-copied');
+              }, 1800);
+            }
+          });
+        });
+
+        /* 5. Native Web Share API Reveal */
+        if (navigator.share) {
+          document.querySelectorAll('[data-share-native-url]').forEach((btn) => {
+            btn.removeAttribute('hidden');
+            btn.addEventListener('click', async () => {
+              try {
+                await navigator.share({
+                  title: btn.getAttribute('data-share-native-title') || document.title,
+                  url: btn.getAttribute('data-share-native-url') || window.location.href,
+                });
+              } catch (_) {}
+            });
+          });
+        }
+
+        /* 6. Smooth Back to Top */
+        document.getElementById('back-to-top')?.addEventListener('click', (e) => {
+          e.preventDefault();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+
+        /* 7. Offline PWA Service Worker Registration */
+        if ('serviceWorker' in navigator) {
+          window.addEventListener('load', () => {
+            navigator.serviceWorker.register('/sw.js').catch(() => {});
+          });
+        }
+      });
+    </script>
+  </body>
+</html>
+
+<style>
+  /* Top Emergency Ticker */
+  .top-ticker {
+    background: linear-gradient(90deg, #051b22 0%, #0a2e38 55%, #072029 100%);
+    color: #e2e8f0;
+    font-size: 0.8rem;
+    border-bottom: 1px solid rgba(45, 212, 191, 0.18);
+  }
+  .ticker-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.55rem 1.25rem;
+    padding: 0.45rem 0;
+    flex-wrap: wrap;
+  }
+  .ticker-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.42rem;
+    flex-wrap: wrap;
+  }
+  .pulse-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #ef4444;
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
+    animation: ticker-pulse 1.8s infinite;
+    flex-shrink: 0;
+  }
+  @keyframes ticker-pulse {
+    0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+    70% { box-shadow: 0 0 0 7px rgba(239, 68, 68, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+  }
+  .ticker-tel {
+    display: inline-flex;
+    align-items: center;
+    color: #fde047;
+    font-weight: 800;
+    text-decoration: none;
+    padding: 0.05rem 0.45rem;
+    border-radius: 6px;
+    background: rgba(253, 224, 71, 0.12);
+    border: 1px solid rgba(253, 224, 71, 0.26);
+  }
+  .ticker-tel:hover {
+    background: rgba(253, 224, 71, 0.24);
+  }
+
+  /* Sticky Glass Header */
+  .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 60;
+    background: var(--surface-glass);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--border);
+  }
+  .nav-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+    padding: 0.62rem 0;
+    flex-wrap: wrap;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 0.68rem;
+    text-decoration: none;
+    min-width: 0;
+  }
+  .brand-mark {
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    background: linear-gradient(135deg, #0f4c5c, #0ea5a4);
+    border: 1px solid rgba(217, 119, 6, 0.45);
+    color: #ffffff;
+    font-weight: 700;
+    display: grid;
+    place-items: center;
+    font-size: 0.96rem;
+    letter-spacing: 0.4px;
+    box-shadow: 0 6px 16px rgba(15, 76, 92, 0.25);
+    flex-shrink: 0;
+  }
+  .brand-text {
+    min-width: 0;
+  }
+  .brand-name {
+    font-weight: 800;
+    font-size: 1.02rem;
+    line-height: 1.15;
+    color: var(--ink-strong);
+  }
+  .brand-sub {
+    font-size: 0.72rem;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .nav-links {
+    display: flex;
+    align-items: center;
+    gap: 0.15rem;
+    flex-wrap: wrap;
+  }
+  .nav-links a {
+    text-decoration: none;
+    color: var(--muted);
+    font-size: 0.83rem;
+    font-weight: 600;
+    padding: 0.38rem 0.62rem;
+    border-radius: 9px;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  .nav-links a:hover {
+    color: var(--primary);
+    background: var(--primary-soft);
+  }
+  .header-controls {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+  }
+  .lang-switch {
+    display: inline-flex;
+    gap: 0.15rem;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    padding: 0.18rem;
+    border-radius: 999px;
+  }
+  .lang-btn {
+    border: none;
+    background: transparent;
+    padding: 0.26rem 0.64rem;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--muted);
+    cursor: pointer;
+    font-family: inherit;
+    transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .lang-btn.active {
+    background: var(--surface-solid);
+    color: var(--primary);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+  }
+  .theme-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface-solid);
+    color: var(--ink);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    font-size: 0.98rem;
+    transition: transform 0.15s ease, border-color 0.15s ease;
+  }
+  .theme-btn:hover {
+    border-color: var(--primary);
+    transform: rotate(12deg);
+  }
+
+  .mobile-nav {
+    display: none;
+    gap: 0.4rem;
+    overflow-x: auto;
+    padding: 0 0 0.55rem;
+    scrollbar-width: none;
+  }
+  .mobile-nav::-webkit-scrollbar {
+    display: none;
+  }
+  .mobile-nav a {
+    flex-shrink: 0;
+    text-decoration: none;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--muted);
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    padding: 0.26rem 0.68rem;
+    border-radius: 999px;
+  }
+
+  /* Footer */
+  .site-footer {
+    background: #06141c;
+    color: #cbd5e1;
+    padding: 2.75rem 0 2.35rem;
+    border-top: 1px solid rgba(45, 212, 191, 0.16);
+    font-size: 0.87rem;
+  }
+  .footer-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.8fr);
+    gap: 1.75rem;
+    align-items: start;
+  }
+  .footer-brand {
+    color: #ffffff;
+    font-size: 1.06rem;
+    font-weight: 800;
+  }
+  .disclaimer {
+    color: #94a3b8;
+    font-size: 0.82rem;
+    margin: 0.55rem 0 0;
+    max-width: 68ch;
+  }
+  .footer-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem 1.15rem;
+    margin-top: 1rem;
+    font-size: 0.82rem;
+    font-weight: 600;
+  }
+  .footer-links a {
+    color: #99f6e4;
+    text-decoration: none;
+  }
+  .footer-links a:hover {
+    text-decoration: underline;
+  }
+  .footer-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.65rem;
+    text-align: right;
+  }
+  .back-to-top {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.48rem 0.95rem;
+    border-radius: 999px;
+    border: 1px solid rgba(94, 234, 212, 0.35);
+    background: rgba(45, 212, 191, 0.12);
+    color: #99f6e4;
+    font-size: 0.82rem;
+    font-weight: 700;
+    text-decoration: none;
+    transition: background 0.15s ease, transform 0.15s ease;
+  }
+  .back-to-top:hover {
+    background: rgba(45, 212, 191, 0.24);
+    transform: translateY(-2px);
+  }
+
+  @media (max-width: 1040px) {
+    .nav-links {
+      display: none;
+    }
+    .mobile-nav {
+      display: flex;
+    }
+  }
+  @media (max-width: 680px) {
+    .footer-grid {
+      grid-template-columns: 1fr;
+    }
+    .footer-right {
+      align-items: flex-start;
+      text-align: left;
+    }
+  }
+</style>

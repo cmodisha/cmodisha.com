@@ -13,7 +13,11 @@
     "deploy": "npm run build && npx wrangler deploy"
   },
   "dependencies": {
+    "@astrojs/rss": "^4.0.19",
     "@astrojs/sitemap": "^3.7.6",
+    "@fontsource/lora": "^5.3.0",
+    "@fontsource/noto-sans-oriya": "^5.3.0",
+    "@fontsource/plus-jakarta-sans": "^5.3.0",
     "astro": "^7.4.13"
   },
   "devDependencies": {

@@ -1,13 +1,176 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Page Not Found | Common Man Odisha</title>
-  </head>
-  <body style="font-family: system-ui, sans-serif; max-width: 600px; margin: 4rem auto; padding: 1rem; text-align: center;">
-    <h1>404 — Page Not Found</h1>
-    <p>ଏହି ପୃଷ୍ଠାଟି ଉପଲବ୍ଧ ନାହିଁ । The guide you are looking for may have moved.</p>
-    <p><a href="/" style="color: #0b5cab; font-weight: 600;">← Return to Common Man Odisha Home</a></p>
-  </body>
-</html>
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE } from '../config/site';
+---
+
+<BaseLayout
+  title={`404 — Page Not Found | ${SITE.name} (${SITE.domain})`}
+  description="The page you requested could not be found on Common Man Odisha. Search English and Odia guides or access emergency Odisha helplines."
+  lang="en"
+  canonicalPath="/404.html"
+  includePagefind={true}
+  initialBodyLang="all"
+>
+  <main id="main-content" class="section">
+    <div class="container">
+      <div class="not-found-card">
+        <div class="nf-code serif">404</div>
+        <h1 class="serif">Page Not Found</h1>
+        <p class="odia nf-odia">ପୃଷ୍ଠାଟି ମିଳିଲା ନାହିଁ</p>
+        <p class="nf-desc">
+          The essay or citizen guide you were looking for may have moved or its link may be
+          incomplete. Search below or jump directly to our verified archives.
+        </p>
+
+        <div class="nf-search">
+          <div class="nf-search-label">🔍 Search English &amp; ଓଡ଼ିଆ Guides</div>
+          <div id="search-404"></div>
+        </div>
+
+        <div class="nf-links">
+          <a href="/" class="btn btn-primary">← Back to Home</a>
+          <a href="/en/" class="btn btn-ghost">English Articles</a>
+          <a href="/or/" class="btn btn-ghost odia">ଓଡ଼ିଆ ଆଲେଖ୍ୟ</a>
+        </div>
+
+        <div class="nf-helplines" aria-label="Emergency Odisha Helplines">
+          <div class="nf-help-title">🚨 Need Urgent Assistance in Odisha?</div>
+          <div class="nf-help-row">
+            <a href="tel:1930" class="nf-help-pill urgent">
+              <strong>1930</strong> · Cyber / UPI Fraud
+            </a>
+            <a href="tel:155335" class="nf-help-pill">
+              <strong>155335</strong> · CM Grievance (Jana Sunani)
+            </a>
+            <a href="tel:112" class="nf-help-pill">
+              <strong>112</strong> · Police &amp; Emergency
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script is:inline>
+    document.addEventListener('DOMContentLoaded', () => {
+      const el = document.getElementById('search-404');
+      if (el && typeof window.PagefindUI !== 'undefined') {
+        new window.PagefindUI({
+          element: '#search-404',
+          showSubResults: true,
+          resetStyles: false,
+        });
+      } else if (el) {
+        el.innerHTML =
+          '<p style="margin:0;font-size:0.86rem;color:var(--muted);">Search activates automatically after building with Pagefind.</p>';
+      }
+    });
+  </script>
+</BaseLayout>
+
+<style>
+  .not-found-card {
+    max-width: 720px;
+    margin: 0 auto;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 22px;
+    padding: 2.25rem 2rem;
+    text-align: center;
+    box-shadow: var(--shadow-md);
+  }
+  .nf-code {
+    display: inline-block;
+    font-size: 3.2rem;
+    font-weight: 700;
+    line-height: 1;
+    background: linear-gradient(135deg, var(--primary), var(--accent));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 0.45rem;
+  }
+  .not-found-card h1 {
+    margin: 0;
+    font-size: clamp(1.55rem, 3vw, 2.15rem);
+    color: var(--ink-strong);
+  }
+  .nf-odia {
+    margin: 0.25rem 0 0.85rem;
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--primary);
+  }
+  .nf-desc {
+    margin: 0 auto 1.5rem;
+    max-width: 54ch;
+    color: var(--muted);
+    font-size: 0.94rem;
+  }
+  .nf-search {
+    text-align: left;
+    background: var(--surface-solid);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 0.9rem 1rem;
+    margin-bottom: 1.4rem;
+  }
+  .nf-search-label {
+    font-size: 0.74rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    margin-bottom: 0.45rem;
+  }
+  .nf-links {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-bottom: 1.75rem;
+  }
+  .nf-helplines {
+    padding-top: 1.35rem;
+    border-top: 1px solid var(--border);
+  }
+  .nf-help-title {
+    font-size: 0.84rem;
+    font-weight: 800;
+    color: var(--ink-strong);
+    margin-bottom: 0.75rem;
+  }
+  .nf-help-row {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+  }
+  .nf-help-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.45rem 0.85rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--bg-elevated);
+    font-size: 0.82rem;
+    font-weight: 600;
+    text-decoration: none;
+    color: var(--ink);
+  }
+  .nf-help-pill strong {
+    color: var(--primary);
+  }
+  .nf-help-pill.urgent {
+    border-color: var(--danger);
+    background: var(--danger-soft);
+  }
+  .nf-help-pill.urgent strong {
+    color: var(--danger);
+  }
+  @media (max-width: 600px) {
+    .not-found-card {
+      padding: 1.5rem 1.15rem;
+    }
+  }
+</style>

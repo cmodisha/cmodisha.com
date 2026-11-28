@@ -1,117 +1,40 @@
 ---
-import { getCollection, type CollectionEntry } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import IkatDivider from '../components/IkatDivider.astro';
+import AuthorAvatar from '../components/AuthorAvatar.astro';
+import ContributeCallout from '../components/ContributeCallout.astro';
+import {
+  AUTHOR,
+  GOLDEN_HOUR_STEPS,
+  HELPLINES,
+  OFFICIAL_PORTALS,
+  SITE,
+} from '../config/site';
+import {
+  formatCategory,
+  formatPostDate,
+  getPostHref,
+  getPostSummary,
+  getPostTimestamp,
+  getReadingMinutes,
+  getSortedCollections,
+} from '../lib/content';
 
-type AnyPost = CollectionEntry<'en'> | CollectionEntry<'or'>;
-
-let enPosts: CollectionEntry<'en'>[] = [];
-let orPosts: CollectionEntry<'or'>[] = [];
-
-try { enPosts = await getCollection('en'); } catch { enPosts = []; }
-try { orPosts = await getCollection('or'); } catch { orPosts = []; }
-
-const getTimestamp = (post: AnyPost) => {
-  const data = post.data as Record<string, unknown>;
-  const rawDate = data.updatedDate ?? data.pubDate;
-  if (!rawDate) return 0;
-  const time = new Date(rawDate as string | Date).getTime();
-  return Number.isNaN(time) ? 0 : time;
-};
-
-const sortByDate = (a: AnyPost, b: AnyPost) => getTimestamp(b) - getTimestamp(a);
-
-enPosts.sort(sortByDate);
-orPosts.sort(sortByDate);
-
-const getHref = (lang: 'en' | 'or', entry: AnyPost) => {
-  const rawSlug = (entry as { slug?: string; id: string }).slug || entry.id || '';
-  const clean = rawSlug.replace(/\.mdx?$/, '').replace(/^\/+|\/+$/g, '');
-  return `/${lang}/${clean}/`;
-};
-
-const getSummary = (entry: AnyPost) => {
-  const data = entry.data as Record<string, unknown>;
-  return String(data.summary || data.description || '');
-};
-
-const getReadingMinutes = (entry: AnyPost) => {
-  const body = typeof entry.body === 'string' ? entry.body : '';
-  const cleaned = body
-    .replace(/```[\s\S]*?```/g, ' ')
-    .replace(/[#*_`>\[\]()-]/g, ' ')
-    .trim();
-  if (!cleaned) return 1;
-  const words = cleaned.split(/\s+/).filter(Boolean).length;
-  return Math.max(1, Math.ceil(words / 180));
-};
-
-const formatDate = (entry: AnyPost, lang: 'en' | 'or') => {
-  const ts = getTimestamp(entry);
-  if (!ts) return '';
-  return new Date(ts).toLocaleDateString(lang === 'or' ? 'or-IN' : 'en-IN', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
-};
-
-const categoryLabels: Record<string, { en: string; or: string }> = {
-  'welfare-schemes': { en: 'Welfare Schemes', or: 'କଲ୍ୟାଣକାରୀ ଯୋଜନା' },
-  'cyber-safety': { en: 'Cyber Safety', or: 'ସାଇବର ସୁରକ୍ଷା' },
-  'health-alerts': { en: 'Health Alerts', or: 'ସ୍ୱାସ୍ଥ୍ୟ ସତର୍କତା' },
-  'citizen-services': { en: 'Citizen Services', or: 'ନାଗରିକ ସେବା' },
-  'disaster-prep': { en: 'Disaster Preparedness', or: 'ବିପର୍ଯ୍ୟୟ ପ୍ରସ୍ତୁତି' },
-};
-
-const formatCategory = (slug: string | undefined, lang: 'en' | 'or') => {
-  if (!slug) return '';
-  const mapped = categoryLabels[slug];
-  if (mapped) return mapped[lang];
-  return slug
-    .split('-')
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ');
-};
+const { enPosts, orPosts } = await getSortedCollections();
+const totalPosts = enPosts.length + orPosts.length;
+const showExactCount = totalPosts >= 10;
 
 const detectedCategories = Array.from(
   new Set([...enPosts, ...orPosts].map((p) => p.data.category).filter(Boolean))
 );
 
-const totalPosts = enPosts.length + orPosts.length;
-const firstEnGuideHref = enPosts.length > 0 ? getHref('en', enPosts[0]) : '#writings';
-const firstOrGuideHref = orPosts.length > 0 ? getHref('or', orPosts[0]) : '#writings';
-
-const goldenHourSteps = [
-  {
-    id: 'gh-1',
-    en: 'Dial 1930 immediately (within the first 1–2 hours to freeze funds).',
-    or: 'ତୁରନ୍ତ 1930 ଡାଏଲ୍ କରନ୍ତୁ (ଟଙ୍କା ଫ୍ରିଜ୍ କରିବା ପାଇଁ ପ୍ରଥମ ୧–୨ ଘଣ୍ଟା ମଧ୍ୟରେ)।',
-  },
-  {
-    id: 'gh-2',
-    en: "Block compromised UPI / card via your bank's helpline or mobile app.",
-    or: 'ବ୍ୟାଙ୍କ ହେଲ୍ପଲାଇନ୍ କିମ୍ବା ମୋବାଇଲ୍ ଆପ୍ ମାଧ୍ୟମରେ UPI / କାର୍ଡ ତୁରନ୍ତ ବ୍ଲକ୍ କରନ୍ତୁ।',
-  },
-  {
-    id: 'gh-3',
-    en: "Save UTR/Transaction ID, screenshots, scammer's phone number, and UPI ID.",
-    or: 'UTR / ଟ୍ରାଞ୍ଜାକ୍ସନ୍ ID, ସ୍କ୍ରିନସଟ୍, ଠକର ଫୋନ୍ ନମ୍ବର ଏବଂ UPI ID ସୁରକ୍ଷିତ ରଖନ୍ତୁ।',
-  },
-  {
-    id: 'gh-4',
-    en: 'File the official complaint at cybercrime.gov.in and note the Acknowledgement Number.',
-    or: 'cybercrime.gov.in ରେ ସରକାରୀ ଅଭିଯୋଗ ଦାଖଲ କରି Acknowledgement Number ଟିପି ରଖନ୍ତୁ।',
-  },
-  {
-    id: 'gh-5',
-    en: 'Check unauthorized SIM cards linked to your Aadhaar on sancharsaathi.gov.in.',
-    or: 'sancharsaathi.gov.in ରେ ଆପଣଙ୍କ ଆଧାର ସହ ଯୋଡ଼ି ହୋଇଥିବା ଅଜଣା SIM କାର୍ଡ ଯାଞ୍ଚ କରନ୍ତୁ।',
-  },
-];
+const firstEnGuideHref = enPosts.length > 0 ? getPostHref('en', enPosts[0]) : '/en/';
+const firstOrGuideHref = orPosts.length > 0 ? getPostHref('or', orPosts[0]) : '/or/';
 
 const pillars = [
   {
     icon: '✒️',
-    statusEn: 'Editorial Series · Expanding',
+    statusEn: 'Editorial Series',
     statusOr: 'ସମ୍ପାଦକୀୟ ଧାରାବାହିକ',
     enTitle: 'Societal Issues & Creative Essays',
     orTitle: 'ସାମାଜିକ ସମସ୍ୟା ଓ ସୃଜନଶୀଳ ଲେଖା',
@@ -162,147 +85,9 @@ const pillars = [
     orDesc:
       'ଶିକ୍ଷା, ଓଡ଼ିଆ ଓ ଇଂରାଜୀ ଭାଷା ସାହିତ୍ୟ ଏବଂ ଯୁବପିଢ଼ିର ସଚେତନତା ପାଇଁ ଉପଯୋଗୀ ବିଚାର ଓ ପ୍ରବନ୍ଧ।',
     href: '#writings',
-    ctaEn: 'Browse Latest Posts',
-    ctaOr: 'ସଦ୍ୟତମ ଲେଖା ଦେଖନ୍ତୁ',
+    ctaEn: 'Browse Archive',
+    ctaOr: 'ସଂଗ୍ରହ ଦେଖନ୍ତୁ',
   },
-];
-
-const portals = [
-  {
-    nameEn: 'Jana Sunani Odisha',
-    nameOr: 'ଜନ ଶୁଣାଣି ଓଡ଼ିଶା',
-    domain: 'janasunani.odisha.gov.in',
-    url: 'https://janasunani.odisha.gov.in/',
-    descEn: 'File and track state public grievances directly with departments or District Collectors.',
-    descOr: 'ଜିଲ୍ଲାପାଳ କିମ୍ବା ସରକାରୀ ବିଭାଗକୁ ସିଧାସଳଖ ଅଭିଯୋଗ ଦାଖଲ ଓ ଟ୍ରାକ୍ କରନ୍ତୁ।',
-    badge: 'Grievance',
-  },
-  {
-    nameEn: 'Bhulekh Odisha',
-    nameOr: 'ଭୂଲେଖ ଓଡ଼ିଶା',
-    domain: 'bhulekh.ori.nic.in',
-    url: 'https://bhulekh.ori.nic.in/',
-    descEn: 'View and download official Record of Rights (ROR / Land Patta) and plot maps online.',
-    descOr: 'ଜମି ପଟ୍ଟା (ROR) ଏବଂ ମୌଜା ନକ୍ସା ଅନଲାଇନ୍‌ରେ ଦେଖନ୍ତୁ ଓ ଡାଉନଲୋଡ୍ କରନ୍ତୁ।',
-    badge: 'Land Records',
-  },
-  {
-    nameEn: 'National Cyber Crime Portal',
-    nameOr: 'ଜାତୀୟ ସାଇବର କ୍ରାଇମ୍ ପୋର୍ଟାଲ୍',
-    domain: 'cybercrime.gov.in',
-    url: 'https://cybercrime.gov.in/',
-    descEn: 'Register online financial, UPI, banking, and social media cyber fraud complaints.',
-    descOr: 'UPI, ବ୍ୟାଙ୍କିଂ ଏବଂ ଅନଲାଇନ୍ ସାଇବର ଠକେଇ ବିରୁଦ୍ଧରେ ସରକାରୀ ଅଭିଯୋଗ କରନ୍ତୁ।',
-    badge: 'Cyber Safety',
-  },
-  {
-    nameEn: 'Sanchar Saathi',
-    nameOr: 'ସଞ୍ଚାର ସାଥୀ',
-    domain: 'sancharsaathi.gov.in',
-    url: 'https://sancharsaathi.gov.in/',
-    descEn: 'Block lost/stolen mobile phones (CEIR) and check unauthorized SIMs issued on your ID.',
-    descOr: 'ହଜିଯାଇଥିବା ମୋବାଇଲ୍ ବ୍ଲକ୍ କରନ୍ତୁ ଏବଂ ନିଜ ନାଁରେ ଥିବା ଅଜଣା SIM ଯାଞ୍ଚ କରନ୍ତୁ।',
-    badge: 'Telecom ID',
-  },
-  {
-    nameEn: 'e-District Odisha',
-    nameOr: 'ଇ-ଡିଷ୍ଟ୍ରିକ୍ଟ ଓଡ଼ିଶା',
-    domain: 'edistrict.odisha.gov.in',
-    url: 'https://edistrict.odisha.gov.in/',
-    descEn: 'Apply online for caste, income, resident, solvency, and legal heir certificates.',
-    descOr: 'ଜାତି, ଆୟ, ବାସିନ୍ଦା ଏବଂ ଉତ୍ତରାଧିକାରୀ ପ୍ରମାଣପତ୍ର ଅନଲାଇନ୍‌ରେ ଆବେଦନ କରନ୍ତୁ।',
-    badge: 'Certificates',
-  },
-  {
-    nameEn: 'RTI Odisha Portal',
-    nameOr: 'ଆରଟିଆଇ (RTI) ଓଡ଼ିଶା ପୋର୍ଟାଲ୍',
-    domain: 'rtiodisha.gov.in',
-    url: 'https://rtiodisha.gov.in/',
-    descEn: 'Submit Right to Information applications and first appeals to Odisha public authorities.',
-    descOr: 'ଓଡ଼ିଶାର ସରକାରୀ କାର୍ଯ୍ୟାଳୟରୁ ସୂଚନା ଅଧିକାର (RTI) ଆଇନରେ ତଥ୍ୟ ମାଗନ୍ତୁ।',
-    badge: 'Transparency',
-  },
-];
-
-const helplines = [
-  {
-    num: '1930',
-    en: 'Cyber & UPI Fraud',
-    or: 'ସାଇବର ଓ UPI ଠକେଇ',
-    subEn: 'Report within Golden Hour to freeze funds',
-    subOr: 'ଟଙ୍କା ଫ୍ରିଜ୍ ପାଇଁ ତୁରନ୍ତ କଲ୍ କରନ୍ତୁ',
-    tag: 'Urgent · 24×7',
-    urgent: true,
-  },
-  {
-    num: '155335',
-    en: 'CM Grievance / Jana Sunani',
-    or: 'ଜନ ଶୁଣାଣି (ସଂଯୋଗ)',
-    subEn: 'Odisha State Public Grievance Helpline',
-    subOr: 'ଓଡ଼ିଶା ସରକାରୀ ଅଭିଯୋଗ ହେଲ୍ପଲାଇନ୍',
-    tag: 'Odisha State',
-    urgent: false,
-  },
-  {
-    num: '112',
-    en: 'Police, Fire & Emergency',
-    or: 'ପୋଲିସ୍, ଅଗ୍ନିଶମ ଓ ଜରୁରୀକାଳୀନ',
-    subEn: 'Single unified emergency response',
-    subOr: 'ସମସ୍ତ ଜରୁରୀକାଳୀନ ସହାୟତା',
-    tag: '24×7',
-    urgent: false,
-  },
-  {
-    num: '108',
-    en: 'Free Ambulance Service',
-    or: 'ମାଗଣା ଆମ୍ବୁଲାନ୍ସ ସେବା',
-    subEn: 'Emergency medical transport across Odisha',
-    subOr: 'ଜରୁରୀକାଳୀନ ଚିକିତ୍ସା ପରିବହନ',
-    tag: 'Medical · 24×7',
-    urgent: false,
-  },
-  {
-    num: '181',
-    en: 'Women Helpline Odisha',
-    or: 'ମହିଳା ହେଲ୍ପଲାଇନ୍ ଓଡ଼ିଶା',
-    subEn: 'Immediate protection, rescue & counseling',
-    subOr: 'ମହିଳା ସୁରକ୍ଷା ଓ ତୁରନ୍ତ ସହାୟତା',
-    tag: '24×7',
-    urgent: false,
-  },
-  {
-    num: '1098',
-    en: 'Childline Emergency Support',
-    or: 'ଚାଇଲ୍ଡଲାଇନ୍ ଶିଶୁ ସୁରକ୍ଷା',
-    subEn: 'Protection & care for children in distress',
-    subOr: 'ବିପଦରେ ଥିବା ଶିଶୁଙ୍କ ପାଇଁ ସହାୟତା',
-    tag: '24×7',
-    urgent: false,
-  },
-  {
-    num: '1912',
-    en: 'Electricity Complaint Helpline',
-    or: 'ବିଦ୍ୟୁତ୍ ଅଭିଯୋଗ ହେଲ୍ପଲାଇନ୍',
-    subEn: 'TPCODL / TPNODL / TPSODL / TPWODL',
-    subOr: 'ବିଦ୍ୟୁତ୍ ସରବରାହ ଓ ତ୍ରୁଟି ଅଭିଯୋଗ',
-    tag: 'Power',
-    urgent: false,
-  },
-  {
-    num: '1967',
-    en: 'Food Security & Ration Card',
-    or: 'ଖାଦ୍ୟ ସୁରକ୍ଷା ଓ ରାସନ କାର୍ଡ',
-    subEn: 'PDS, ration card & grain supply issues',
-    subOr: 'ରାସନ କାର୍ଡ ଓ ଯୋଗାଣ ସମ୍ବନ୍ଧୀୟ ଅଭିଯୋଗ',
-    tag: 'Civil Supplies',
-    urgent: false,
-  },
-];
-
-const credentials = [
-  { title: 'M.A. in English', place: 'Ravenshaw University, Cuttack' },
-  { title: 'Dual UGC-NET Qualified', place: 'English & Education' },
-  { title: 'B.Ed.', place: 'UGCTE, Baripada' },
 ];
 
 const jsonLd = {
@@ -310,1440 +95,344 @@ const jsonLd = {
   '@graph': [
     {
       '@type': 'WebSite',
-      '@id': 'https://cmodisha.com/#website',
-      url: 'https://cmodisha.com/',
-      name: 'Common Man Odisha',
-      alternateName: 'cmodisha.com',
-      description:
-        'An independent bilingual (English & Odia) citizen awareness and creative writing portal by Mr. Ramesh Biswal bringing forward societal issues of Odisha alongside practical public-service guides.',
+      '@id': `${SITE.url}/#website`,
+      url: `${SITE.url}/`,
+      name: SITE.name,
+      alternateName: SITE.domain,
+      description: SITE.description,
       inLanguage: ['en-IN', 'or-IN'],
-      publisher: { '@id': 'https://cmodisha.com/#person' },
+      publisher: { '@id': `${SITE.url}/#person` },
     },
     {
       '@type': 'Person',
-      '@id': 'https://cmodisha.com/#person',
-      name: 'Mr. Ramesh Biswal',
+      '@id': `${SITE.url}/#person`,
+      name: AUTHOR.name,
       jobTitle: 'Founder, Author & Administrator',
-      url: 'https://cmodisha.com/#about',
-      description:
-        'Creative Content Writer, Tech Enthusiast, Educator & Academic, and Literary Voice for Social Awareness. M.A. in English (Ravenshaw University, Cuttack), Dual UGC-NET Qualified (English & Education), B.Ed. (UGCTE, Baripada).',
+      url: `${SITE.url}/#about`,
+      description: `${AUTHOR.tags.join(', ')}. ${AUTHOR.credentials.map((c) => `${c.title} (${c.place})`).join(', ')}.`,
       alumniOf: [
         { '@type': 'CollegeOrUniversity', name: 'Ravenshaw University, Cuttack' },
         { '@type': 'CollegeOrUniversity', name: 'UGCTE, Baripada' },
       ],
-      hasCredential: [
-        { '@type': 'EducationalOccupationalCredential', name: 'M.A. in English' },
-        { '@type': 'EducationalOccupationalCredential', name: 'Dual UGC-NET Qualified (English & Education)' },
-        { '@type': 'EducationalOccupationalCredential', name: 'B.Ed.' },
-      ],
+      hasCredential: AUTHOR.credentials.map((c) => ({
+        '@type': 'EducationalOccupationalCredential',
+        name: `${c.title} (${c.place})`,
+      })),
     },
   ],
 };
 ---
 
-<!doctype html>
-<html lang="en" data-theme="light">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Common Man Odisha | ଓଡ଼ିଶା ନାଗରିକ ସଚେତନତା ଓ ସୃଜନଶୀଳ ବ୍ଲଗ୍ (cmodisha.com)</title>
-    <meta
-      name="description"
-      content="An independent bilingual (English & Odia) citizen awareness and creative writing blog by Mr. Ramesh Biswal—highlighting societal issues of Odisha alongside verified public-service guides, 1930 cyber fraud checklists, and official portals."
-    />
-    <meta name="author" content="Mr. Ramesh Biswal" />
-    <meta name="theme-color" content="#082f3a" />
-    <link rel="canonical" href="https://cmodisha.com/" />
+<BaseLayout
+  title={`${SITE.name} | ଓଡ଼ିଶା ନାଗରିକ ସଚେତନତା ଓ ସୃଜନଶୀଳ ବ୍ଲଗ୍ (${SITE.domain})`}
+  description={SITE.description}
+  lang="en"
+  canonicalPath="/"
+  ogType="website"
+  jsonLd={jsonLd}
+  includePagefind={true}
+  showLangSwitcher={true}
+  initialBodyLang="all"
+>
+  <main id="main-content">
+    <!-- 1. Editorial Hero + Live Pagefind Search + Smart Dynamic Stats -->
+    <section class="hero">
+      <div class="container hero-inner">
+        <div>
+          <div class="eyebrow">✒️ Independent Citizen Awareness &amp; Creative Writing Portal</div>
+          <h1 class="serif">Voices of Everyday Odisha — Societal Reflections &amp; Civic Clarity.</h1>
+          <p class="hero-odia odia only-or">
+            ସୃଜନଶୀଳ ଲେଖା ମାଧ୍ୟମରେ ଓଡ଼ିଶାର ସାମାଜିକ ବାସ୍ତବତା ଏବଂ ସାଧାରଣ ନାଗରିକଙ୍କ ପାଇଁ ସରଳ, ବିଶ୍ୱସ୍ତ ମାର୍ଗଦର୍ଶିକା।
+          </p>
+          <p class="hero-sub">
+            Bringing forward real societal issues of Odisha through expressive creative writing,
+            while empowering citizens with verified English &amp; Odia guides on public grievances,
+            cyber safety, and essential digital portals—free and middleman-free.
+          </p>
 
-    <!-- OpenGraph -->
-    <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Common Man Odisha (cmodisha.com)" />
-    <meta property="og:title" content="Common Man Odisha | Bilingual Citizen Awareness & Creative Writing Portal" />
-    <meta
-      property="og:description"
-      content="Societal reflections of everyday Odisha through creative writing, paired with practical English & Odia guides on Jana Sunani, cyber safety (1930), official portals, and emergency helplines."
-    />
-    <meta property="og:url" content="https://cmodisha.com/" />
-    <meta property="og:locale" content="en_IN" />
-    <meta property="og:locale:alternate" content="or_IN" />
-
-    <!-- Twitter Card -->
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Common Man Odisha | cmodisha.com" />
-    <meta
-      name="twitter:description"
-      content="Independent English & Odia citizen awareness and creative writing platform founded by Mr. Ramesh Biswal."
-    />
-
-    <!-- Structured Data -->
-    <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
-
-    <!-- Early Theme & Language Hydration (prevents flash) -->
-    <script is:inline>
-      (function () {
-        try {
-          var savedTheme = localStorage.getItem('cmodisha-theme');
-          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-          var theme = savedTheme === 'dark' || savedTheme === 'light' ? savedTheme : (prefersDark ? 'dark' : 'light');
-          document.documentElement.setAttribute('data-theme', theme);
-        } catch (_) {}
-      })();
-    </script>
-
-    <!-- Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,600;0,700;1,500&family=Noto+Sans+Oriya:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
-      rel="stylesheet"
-    />
-
-    <!-- Pagefind Assets -->
-    <link href="/pagefind/pagefind-ui.css" rel="stylesheet" />
-    <script src="/pagefind/pagefind-ui.js" is:inline></script>
-
-    <style>
-      :root {
-        --bg: #f6f7f9;
-        --bg-elevated: #eef2f6;
-        --surface: rgba(255, 255, 255, 0.88);
-        --surface-solid: #ffffff;
-        --surface-glass: rgba(255, 255, 255, 0.78);
-        --ink: #0f172a;
-        --ink-strong: #06252f;
-        --muted: #475569;
-        --border: rgba(15, 23, 42, 0.1);
-        --border-strong: rgba(15, 76, 92, 0.24);
-        --primary: #0f5668;
-        --primary-bright: #0ea5a4;
-        --primary-soft: rgba(15, 86, 104, 0.1);
-        --accent: #d95d1e;
-        --accent-soft: rgba(217, 93, 30, 0.11);
-        --danger: #dc2626;
-        --danger-soft: rgba(220, 38, 38, 0.1);
-        --success: #059669;
-        --success-soft: rgba(5, 150, 105, 0.12);
-        --radius: 16px;
-        --radius-sm: 11px;
-        --shadow-sm: 0 4px 16px rgba(15, 23, 42, 0.05);
-        --shadow-md: 0 12px 34px rgba(15, 23, 42, 0.08);
-        --shadow-glow: 0 0 0 1px rgba(14, 165, 164, 0.2), 0 18px 42px rgba(8, 47, 58, 0.14);
-
-        /* Pagefind UI light tokens */
-        --pagefind-ui-scale: 0.9;
-        --pagefind-ui-primary: #0f5668;
-        --pagefind-ui-text: #0f172a;
-        --pagefind-ui-background: #ffffff;
-        --pagefind-ui-border: #d5dde5;
-        --pagefind-ui-tag: #eef6f8;
-        --pagefind-ui-border-radius: 12px;
-        --pagefind-ui-font: 'Plus Jakarta Sans', 'Noto Sans Oriya', system-ui, sans-serif;
-      }
-
-      html[data-theme='dark'] {
-        --bg: #071117;
-        --bg-elevated: #0b1922;
-        --surface: rgba(14, 29, 39, 0.84);
-        --surface-solid: #0f202b;
-        --surface-glass: rgba(10, 22, 30, 0.8);
-        --ink: #e8f0f5;
-        --ink-strong: #f8fafc;
-        --muted: #9db0be;
-        --border: rgba(148, 163, 184, 0.16);
-        --border-strong: rgba(45, 212, 191, 0.34);
-        --primary: #2dd4bf;
-        --primary-bright: #5eead4;
-        --primary-soft: rgba(45, 212, 191, 0.14);
-        --accent: #fb923c;
-        --accent-soft: rgba(251, 146, 60, 0.14);
-        --danger: #f87171;
-        --danger-soft: rgba(248, 113, 113, 0.15);
-        --success: #34d399;
-        --success-soft: rgba(52, 211, 153, 0.15);
-        --shadow-sm: 0 4px 18px rgba(0, 0, 0, 0.28);
-        --shadow-md: 0 14px 36px rgba(0, 0, 0, 0.42);
-        --shadow-glow: 0 0 0 1px rgba(45, 212, 191, 0.25), 0 18px 46px rgba(0, 0, 0, 0.55);
-
-        /* Pagefind UI dark tokens */
-        --pagefind-ui-primary: #2dd4bf;
-        --pagefind-ui-text: #e8f0f5;
-        --pagefind-ui-background: #0d1d27;
-        --pagefind-ui-border: rgba(148, 163, 184, 0.28);
-        --pagefind-ui-tag: rgba(45, 212, 191, 0.16);
-      }
-
-      *, *::before, *::after { box-sizing: border-box; }
-      html {
-        scroll-behavior: smooth;
-        overflow-x: clip;
-      }
-      body {
-        margin: 0;
-        background: var(--bg);
-        color: var(--ink);
-        font-family: 'Plus Jakarta Sans', 'Noto Sans Oriya', system-ui, -apple-system, sans-serif;
-        line-height: 1.65;
-        overflow-x: clip;
-        transition: background-color 0.2s ease, color 0.2s ease;
-      }
-
-      a { color: inherit; }
-      :focus-visible {
-        outline: 2px solid var(--primary-bright);
-        outline-offset: 2px;
-      }
-
-      .serif { font-family: 'Lora', Georgia, serif; }
-      .odia { font-family: 'Noto Sans Oriya', 'Plus Jakarta Sans', sans-serif; }
-      .container {
-        width: 100%;
-        max-width: 1160px;
-        margin: 0 auto;
-        padding: 0 1.25rem;
-      }
-
-      .skip-link {
-        position: absolute;
-        left: -9999px;
-        top: 0;
-        background: var(--primary);
-        color: #fff;
-        padding: 0.65rem 1rem;
-        font-weight: 700;
-        z-index: 200;
-        border-radius: 0 0 10px 0;
-      }
-      .skip-link:focus { left: 0; }
-
-      /* Scroll Progress Bar */
-      .scroll-progress {
-        position: fixed;
-        top: 0;
-        left: 0;
-        height: 3px;
-        width: 0%;
-        z-index: 100;
-        background: linear-gradient(90deg, #14b8a6, #f59e0b, #ea580c);
-        box-shadow: 0 0 10px rgba(20, 184, 166, 0.6);
-        transition: width 0.08s linear;
-        pointer-events: none;
-      }
-
-      /* Top Emergency Ticker */
-      .top-ticker {
-        background: linear-gradient(90deg, #051b22 0%, #0a2e38 55%, #072029 100%);
-        color: #e2e8f0;
-        font-size: 0.8rem;
-        border-bottom: 1px solid rgba(45, 212, 191, 0.18);
-      }
-      .ticker-inner {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.6rem 1.25rem;
-        padding: 0.48rem 0;
-        flex-wrap: wrap;
-      }
-      .ticker-item {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.45rem;
-        flex-wrap: wrap;
-      }
-      .pulse-dot {
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-        background: #ef4444;
-        box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
-        animation: pulse 1.8s infinite;
-        flex-shrink: 0;
-      }
-      @keyframes pulse {
-        0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
-        70% { box-shadow: 0 0 0 7px rgba(239, 68, 68, 0); }
-        100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
-      }
-      .ticker-tel {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.2rem;
-        color: #fde047;
-        font-weight: 800;
-        text-decoration: none;
-        padding: 0.05rem 0.45rem;
-        border-radius: 6px;
-        background: rgba(253, 224, 71, 0.12);
-        border: 1px solid rgba(253, 224, 71, 0.26);
-      }
-      .ticker-tel:hover { background: rgba(253, 224, 71, 0.24); }
-
-      /* Sticky Glass Header */
-      .site-header {
-        position: sticky;
-        top: 0;
-        z-index: 60;
-        background: var(--surface-glass);
-        backdrop-filter: blur(16px);
-        -webkit-backdrop-filter: blur(16px);
-        border-bottom: 1px solid var(--border);
-      }
-      .nav-bar {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.75rem 1rem;
-        padding: 0.65rem 0;
-        flex-wrap: wrap;
-      }
-      .brand {
-        display: flex;
-        align-items: center;
-        gap: 0.7rem;
-        text-decoration: none;
-        min-width: 0;
-      }
-      .brand-mark {
-        width: 42px;
-        height: 42px;
-        border-radius: 12px;
-        background: linear-gradient(135deg, #0d4b5c, #0ea5a4);
-        color: #ffffff;
-        font-weight: 800;
-        display: grid;
-        place-items: center;
-        font-size: 0.98rem;
-        letter-spacing: 0.4px;
-        box-shadow: 0 6px 18px rgba(13, 75, 92, 0.28);
-        flex-shrink: 0;
-      }
-      .brand-text { min-width: 0; }
-      .brand-name {
-        font-weight: 800;
-        font-size: 1.04rem;
-        line-height: 1.15;
-        color: var(--ink-strong);
-      }
-      .brand-sub {
-        font-size: 0.74rem;
-        color: var(--muted);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-
-      .nav-links {
-        display: flex;
-        align-items: center;
-        gap: 0.2rem;
-        flex-wrap: wrap;
-      }
-      .nav-links a {
-        text-decoration: none;
-        color: var(--muted);
-        font-size: 0.85rem;
-        font-weight: 600;
-        padding: 0.4rem 0.7rem;
-        border-radius: 9px;
-        transition: background 0.15s ease, color 0.15s ease;
-      }
-      .nav-links a:hover {
-        color: var(--primary);
-        background: var(--primary-soft);
-      }
-
-      .header-controls {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        flex-wrap: wrap;
-      }
-      .lang-switch {
-        display: inline-flex;
-        gap: 0.18rem;
-        background: var(--bg-elevated);
-        border: 1px solid var(--border);
-        padding: 0.2rem;
-        border-radius: 999px;
-      }
-      .lang-btn {
-        border: none;
-        background: transparent;
-        padding: 0.28rem 0.68rem;
-        border-radius: 999px;
-        font-size: 0.78rem;
-        font-weight: 700;
-        color: var(--muted);
-        cursor: pointer;
-        transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
-      }
-      .lang-btn.active {
-        background: var(--surface-solid);
-        color: var(--primary);
-        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
-      }
-      .theme-btn {
-        width: 36px;
-        height: 36px;
-        border-radius: 999px;
-        border: 1px solid var(--border);
-        background: var(--surface-solid);
-        color: var(--ink);
-        display: grid;
-        place-items: center;
-        cursor: pointer;
-        font-size: 1rem;
-        transition: transform 0.15s ease, border-color 0.15s ease;
-      }
-      .theme-btn:hover {
-        border-color: var(--primary);
-        transform: rotate(12deg);
-      }
-
-      /* Mobile compact nav strip */
-      .mobile-nav {
-        display: none;
-        gap: 0.4rem;
-        overflow-x: auto;
-        padding: 0 0 0.55rem;
-        scrollbar-width: none;
-      }
-      .mobile-nav::-webkit-scrollbar { display: none; }
-      .mobile-nav a {
-        flex-shrink: 0;
-        text-decoration: none;
-        font-size: 0.78rem;
-        font-weight: 600;
-        color: var(--muted);
-        background: var(--bg-elevated);
-        border: 1px solid var(--border);
-        padding: 0.28rem 0.68rem;
-        border-radius: 999px;
-      }
-
-      /* Futuristic Editorial Hero */
-      .hero {
-        position: relative;
-        overflow: hidden;
-        background:
-          radial-gradient(circle at 82% 18%, rgba(20, 184, 166, 0.34) 0%, transparent 45%),
-          radial-gradient(circle at 12% 85%, rgba(217, 93, 30, 0.22) 0%, transparent 42%),
-          linear-gradient(135deg, #06212a 0%, #093240 52%, #071e28 100%);
-        color: #f8fafc;
-        padding: 3.6rem 0 3.8rem;
-        border-bottom: 3px solid var(--accent);
-      }
-      .hero::before {
-        content: '';
-        position: absolute;
-        inset: 0;
-        background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
-        background-size: 26px 26px;
-        pointer-events: none;
-      }
-      .hero-inner {
-        position: relative;
-        z-index: 1;
-        display: grid;
-        grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.85fr);
-        gap: 2rem;
-        align-items: center;
-      }
-      .eyebrow {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.45rem;
-        background: rgba(255, 255, 255, 0.1);
-        border: 1px solid rgba(94, 234, 212, 0.32);
-        backdrop-filter: blur(8px);
-        padding: 0.32rem 0.9rem;
-        border-radius: 999px;
-        font-size: 0.78rem;
-        font-weight: 700;
-        color: #99f6e4;
-        margin-bottom: 1.1rem;
-      }
-      .hero h1 {
-        margin: 0 0 0.7rem;
-        font-size: clamp(1.9rem, 4vw, 3rem);
-        line-height: 1.16;
-        letter-spacing: -0.02em;
-        color: #ffffff;
-      }
-      .hero-odia {
-        margin: 0 0 0.95rem;
-        font-size: clamp(1.05rem, 2.1vw, 1.38rem);
-        color: #fde68a;
-        font-weight: 600;
-        line-height: 1.5;
-      }
-      .hero-sub {
-        margin: 0 0 1.6rem;
-        color: #cbd5e1;
-        font-size: 0.98rem;
-        max-width: 60ch;
-      }
-
-      /* Search Glass Box */
-      .search-shell {
-        background: var(--surface-solid);
-        color: var(--ink);
-        border-radius: var(--radius);
-        padding: 0.9rem 1rem;
-        border: 1px solid rgba(94, 234, 212, 0.32);
-        box-shadow: 0 18px 42px rgba(0, 0, 0, 0.32);
-        max-width: 650px;
-      }
-      .search-label {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.5rem;
-        font-size: 0.74rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.6px;
-        color: var(--muted);
-        margin-bottom: 0.5rem;
-      }
-      .quick-pills {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.5rem;
-        margin-top: 1.15rem;
-        align-items: center;
-        font-size: 0.82rem;
-        color: #cbd5e1;
-      }
-      .quick-pills a {
-        text-decoration: none;
-        color: #ffffff;
-        background: rgba(255, 255, 255, 0.11);
-        border: 1px solid rgba(255, 255, 255, 0.2);
-        padding: 0.3rem 0.8rem;
-        border-radius: 999px;
-        font-weight: 600;
-        transition: background 0.15s ease, transform 0.15s ease;
-      }
-      .quick-pills a:hover {
-        background: rgba(45, 212, 191, 0.24);
-        border-color: rgba(94, 234, 212, 0.55);
-        transform: translateY(-1px);
-      }
-
-      /* Hero Stats Glass Panel */
-      .stats-panel {
-        background: rgba(255, 255, 255, 0.08);
-        border: 1px solid rgba(255, 255, 255, 0.16);
-        backdrop-filter: blur(14px);
-        -webkit-backdrop-filter: blur(14px);
-        border-radius: 20px;
-        padding: 1.35rem;
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 0.85rem;
-      }
-      .stat-tile {
-        background: rgba(6, 26, 34, 0.55);
-        border: 1px solid rgba(255, 255, 255, 0.11);
-        border-radius: 14px;
-        padding: 1rem;
-      }
-      .stat-value {
-        font-size: 1.65rem;
-        font-weight: 800;
-        line-height: 1.15;
-        color: #5eead4;
-      }
-      .stat-value.accent { color: #fdba74; }
-      .stat-title {
-        font-size: 0.82rem;
-        font-weight: 700;
-        color: #f8fafc;
-        margin-top: 0.25rem;
-      }
-      .stat-meta {
-        font-size: 0.74rem;
-        color: #94a3b8;
-        margin-top: 0.15rem;
-      }
-
-      /* Generic Sections */
-      section {
-        padding: 3.4rem 0;
-        scroll-margin-top: 84px;
-      }
-      .section-alt {
-        background: var(--bg-elevated);
-        border-top: 1px solid var(--border);
-        border-bottom: 1px solid var(--border);
-      }
-      .sec-head {
-        display: flex;
-        justify-content: space-between;
-        align-items: flex-end;
-        gap: 1rem;
-        flex-wrap: wrap;
-        margin-bottom: 1.75rem;
-      }
-      .sec-kicker {
-        display: inline-block;
-        font-size: 0.74rem;
-        font-weight: 800;
-        text-transform: uppercase;
-        letter-spacing: 0.08em;
-        color: var(--accent);
-        margin-bottom: 0.35rem;
-      }
-      .sec-head h2 {
-        margin: 0;
-        font-size: clamp(1.45rem, 2.7vw, 2rem);
-        line-height: 1.2;
-        color: var(--ink-strong);
-      }
-      .sec-head p {
-        margin: 0.35rem 0 0;
-        color: var(--muted);
-        font-size: 0.94rem;
-        max-width: 65ch;
-      }
-
-      /* Reusable Glass Card */
-      .card {
-        background: var(--surface);
-        backdrop-filter: blur(10px);
-        border: 1px solid var(--border);
-        border-radius: var(--radius);
-        padding: 1.35rem;
-        box-shadow: var(--shadow-sm);
-        transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
-        min-width: 0;
-      }
-      .card:hover {
-        transform: translateY(-2px);
-        border-color: var(--border-strong);
-        box-shadow: var(--shadow-md);
-      }
-
-      /* 1930 Golden Hour Checklist Widget */
-      .gh-shell {
-        background: var(--surface);
-        border: 1px solid var(--border-strong);
-        border-radius: 20px;
-        padding: 1.75rem;
-        box-shadow: var(--shadow-glow);
-        position: relative;
-        overflow: hidden;
-      }
-      .gh-shell::before {
-        content: '';
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        height: 4px;
-        background: linear-gradient(90deg, var(--danger), var(--accent), var(--primary-bright));
-      }
-      .gh-top {
-        display: flex;
-        justify-content: space-between;
-        align-items: flex-start;
-        gap: 1rem;
-        flex-wrap: wrap;
-        margin-bottom: 1.25rem;
-      }
-      .gh-badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.4rem;
-        font-size: 0.74rem;
-        font-weight: 800;
-        text-transform: uppercase;
-        letter-spacing: 0.06em;
-        padding: 0.26rem 0.72rem;
-        border-radius: 999px;
-        background: var(--danger-soft);
-        color: var(--danger);
-        margin-bottom: 0.45rem;
-      }
-      .gh-actions {
-        display: flex;
-        gap: 0.6rem;
-        flex-wrap: wrap;
-      }
-      .btn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 0.45rem;
-        border-radius: 11px;
-        padding: 0.62rem 1.05rem;
-        font-size: 0.86rem;
-        font-weight: 700;
-        text-decoration: none;
-        cursor: pointer;
-        border: 1px solid transparent;
-        transition: transform 0.15s ease, filter 0.15s ease, background 0.15s ease;
-      }
-      .btn:hover { transform: translateY(-1px); }
-      .btn-danger {
-        background: linear-gradient(135deg, #dc2626, #b91c1c);
-        color: #ffffff;
-        box-shadow: 0 8px 20px rgba(220, 38, 38, 0.28);
-      }
-      .btn-primary {
-        background: var(--primary);
-        color: #ffffff;
-      }
-      html[data-theme='dark'] .btn-primary {
-        background: #0d9488;
-        color: #ffffff;
-      }
-      .btn-ghost {
-        background: var(--bg-elevated);
-        color: var(--ink);
-        border-color: var(--border);
-      }
-      .btn-ghost:hover { border-color: var(--primary); }
-
-      .gh-progress-row {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.75rem;
-        flex-wrap: wrap;
-        margin-bottom: 0.55rem;
-        font-size: 0.85rem;
-        font-weight: 700;
-      }
-      .gh-bar-track {
-        width: 100%;
-        height: 10px;
-        border-radius: 999px;
-        background: var(--bg-elevated);
-        overflow: hidden;
-        margin-bottom: 1.25rem;
-        border: 1px solid var(--border);
-      }
-      .gh-bar-fill {
-        height: 100%;
-        width: 0%;
-        border-radius: 999px;
-        background: linear-gradient(90deg, var(--accent), var(--primary-bright), var(--success));
-        transition: width 0.25s ease;
-      }
-      .gh-list {
-        display: grid;
-        gap: 0.7rem;
-      }
-      .gh-item {
-        display: flex;
-        align-items: flex-start;
-        gap: 0.85rem;
-        padding: 0.9rem 1rem;
-        border-radius: 13px;
-        border: 1px solid var(--border);
-        background: var(--surface-solid);
-        cursor: pointer;
-        transition: border-color 0.15s ease, background 0.15s ease;
-      }
-      .gh-item:hover { border-color: var(--primary); }
-      .gh-item.checked {
-        border-color: var(--success);
-        background: var(--success-soft);
-      }
-      .gh-item input[type='checkbox'] {
-        width: 20px;
-        height: 20px;
-        margin-top: 0.15rem;
-        accent-color: var(--success);
-        cursor: pointer;
-        flex-shrink: 0;
-      }
-      .gh-step-num {
-        font-size: 0.72rem;
-        font-weight: 800;
-        color: var(--accent);
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-      }
-      .gh-step-en {
-        font-weight: 600;
-        font-size: 0.94rem;
-        color: var(--ink-strong);
-      }
-      .gh-step-or {
-        font-size: 0.86rem;
-        color: var(--muted);
-        margin-top: 0.15rem;
-      }
-      .gh-item.checked .gh-step-en {
-        text-decoration: line-through;
-        opacity: 0.82;
-      }
-
-      /* Writings Section + Filter Pills */
-      .filter-bar {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.45rem;
-        margin-bottom: 1.4rem;
-      }
-      .filter-pill {
-        border: 1px solid var(--border);
-        background: var(--surface-solid);
-        color: var(--muted);
-        padding: 0.4rem 0.85rem;
-        border-radius: 999px;
-        font-size: 0.82rem;
-        font-weight: 700;
-        cursor: pointer;
-        transition: all 0.15s ease;
-      }
-      .filter-pill:hover { border-color: var(--primary); color: var(--primary); }
-      .filter-pill.active {
-        background: var(--primary);
-        color: #ffffff;
-        border-color: var(--primary);
-      }
-      html[data-theme='dark'] .filter-pill.active {
-        background: #0d9488;
-        border-color: #0d9488;
-        color: #ffffff;
-      }
-
-      .writings-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
-        gap: 1.4rem;
-      }
-      .panel {
-        background: var(--surface);
-        border: 1px solid var(--border);
-        border-radius: var(--radius);
-        padding: 1.4rem;
-        box-shadow: var(--shadow-sm);
-        min-width: 0;
-      }
-      .panel-head {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 0.75rem;
-        border-bottom: 1px solid var(--border);
-        padding-bottom: 0.8rem;
-        margin-bottom: 1rem;
-      }
-      .panel-head h3 { margin: 0; font-size: 1.15rem; color: var(--ink-strong); }
-      .pill-count {
-        font-size: 0.75rem;
-        font-weight: 700;
-        background: var(--primary-soft);
-        color: var(--primary);
-        padding: 0.22rem 0.65rem;
-        border-radius: 999px;
-        white-space: nowrap;
-      }
-      .post-list { display: flex; flex-direction: column; gap: 0.9rem; }
-      .post-item {
-        display: block;
-        padding: 1.05rem;
-        border-radius: 13px;
-        border: 1px solid var(--border);
-        background: var(--surface-solid);
-        text-decoration: none;
-        transition: border-color 0.15s ease, transform 0.15s ease, background 0.15s ease;
-      }
-      .post-item:hover {
-        border-color: var(--accent);
-        background: var(--accent-soft);
-        transform: translateY(-1px);
-      }
-      .post-meta-top {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.5rem;
-        flex-wrap: wrap;
-        margin-bottom: 0.35rem;
-      }
-      .post-cat {
-        font-size: 0.72rem;
-        font-weight: 800;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-        color: var(--accent);
-      }
-      .post-stats {
-        font-size: 0.74rem;
-        color: var(--muted);
-        font-weight: 600;
-      }
-      .post-title {
-        margin: 0 0 0.35rem;
-        font-size: 1.02rem;
-        font-weight: 700;
-        line-height: 1.38;
-        color: var(--ink-strong);
-      }
-      .post-desc {
-        margin: 0;
-        font-size: 0.88rem;
-        color: var(--muted);
-      }
-      .empty-filter {
-        display: none;
-        padding: 1.1rem;
-        border-radius: 12px;
-        border: 1px dashed var(--border-strong);
-        color: var(--muted);
-        font-size: 0.88rem;
-        text-align: center;
-      }
-
-      /* Grids */
-      .grid-4 {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
-        gap: 1.15rem;
-      }
-      .grid-3 {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-        gap: 1.15rem;
-      }
-
-      /* Editorial Pillars */
-      .pillar-card {
-        display: flex;
-        flex-direction: column;
-        text-decoration: none;
-      }
-      .pillar-top {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 0.5rem;
-        margin-bottom: 0.75rem;
-      }
-      .pillar-icon {
-        width: 44px;
-        height: 44px;
-        border-radius: 12px;
-        background: var(--primary-soft);
-        display: grid;
-        place-items: center;
-        font-size: 1.35rem;
-      }
-      .pillar-status {
-        font-size: 0.7rem;
-        font-weight: 700;
-        padding: 0.2rem 0.6rem;
-        border-radius: 999px;
-        background: var(--bg-elevated);
-        color: var(--primary);
-        border: 1px solid var(--border);
-      }
-      .pillar-card h3 {
-        margin: 0 0 0.22rem;
-        font-size: 1.06rem;
-        color: var(--ink-strong);
-      }
-      .pillar-or {
-        font-size: 0.9rem;
-        font-weight: 700;
-        color: var(--primary);
-        margin-bottom: 0.5rem;
-      }
-      .pillar-desc {
-        margin: 0;
-        font-size: 0.88rem;
-        color: var(--muted);
-      }
-      .pillar-cta {
-        margin-top: auto;
-        padding-top: 0.9rem;
-        font-size: 0.82rem;
-        font-weight: 700;
-        color: var(--accent);
-        display: inline-flex;
-        align-items: center;
-        gap: 0.3rem;
-      }
-
-      /* Official Portals Directory */
-      .portal-card {
-        display: flex;
-        flex-direction: column;
-        text-decoration: none;
-      }
-      .portal-head {
-        display: flex;
-        justify-content: space-between;
-        align-items: flex-start;
-        gap: 0.6rem;
-        margin-bottom: 0.55rem;
-      }
-      .portal-badge {
-        font-size: 0.7rem;
-        font-weight: 700;
-        padding: 0.2rem 0.6rem;
-        border-radius: 999px;
-        background: var(--primary-soft);
-        color: var(--primary);
-        white-space: nowrap;
-      }
-      .portal-card h3 {
-        margin: 0;
-        font-size: 1.04rem;
-        color: var(--ink-strong);
-      }
-      .portal-or {
-        font-size: 0.86rem;
-        font-weight: 600;
-        color: var(--primary);
-        margin-top: 0.15rem;
-      }
-      .portal-desc {
-        margin: 0.45rem 0 0;
-        font-size: 0.87rem;
-        color: var(--muted);
-      }
-      .portal-foot {
-        margin-top: auto;
-        padding-top: 0.9rem;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.5rem;
-        font-size: 0.78rem;
-        font-weight: 700;
-        color: var(--primary);
-        border-top: 1px solid var(--border);
-        margin-top: 1rem;
-      }
-      .portal-domain {
-        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-        font-size: 0.75rem;
-        color: var(--muted);
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-
-      /* Helplines Hub */
-      .help-card {
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-        gap: 0.85rem;
-      }
-      .help-card.urgent {
-        border-left: 4px solid var(--danger);
-        background: linear-gradient(135deg, var(--danger-soft), var(--surface) 55%);
-      }
-      .help-top {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 0.5rem;
-      }
-      .help-num {
-        font-size: 1.65rem;
-        font-weight: 800;
-        letter-spacing: -0.02em;
-        color: var(--primary);
-        line-height: 1;
-      }
-      .help-card.urgent .help-num { color: var(--danger); }
-      .help-tag {
-        font-size: 0.7rem;
-        font-weight: 800;
-        padding: 0.2rem 0.58rem;
-        border-radius: 999px;
-        background: var(--accent-soft);
-        color: var(--accent);
-        white-space: nowrap;
-      }
-      .help-card.urgent .help-tag {
-        background: var(--danger-soft);
-        color: var(--danger);
-      }
-      .help-name {
-        font-weight: 700;
-        font-size: 0.96rem;
-        color: var(--ink-strong);
-      }
-      .help-or {
-        font-size: 0.86rem;
-        font-weight: 600;
-        color: var(--primary);
-        margin-top: 0.1rem;
-      }
-      .help-sub {
-        font-size: 0.8rem;
-        color: var(--muted);
-        margin-top: 0.25rem;
-      }
-      .help-actions {
-        display: grid;
-        grid-template-columns: 1fr auto;
-        gap: 0.5rem;
-        padding-top: 0.65rem;
-        border-top: 1px solid var(--border);
-      }
-      .help-call {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 0.35rem;
-        padding: 0.48rem 0.75rem;
-        border-radius: 10px;
-        background: var(--primary-soft);
-        color: var(--primary);
-        font-size: 0.82rem;
-        font-weight: 700;
-        text-decoration: none;
-        transition: background 0.15s ease, color 0.15s ease;
-      }
-      .help-call:hover {
-        background: var(--primary);
-        color: #ffffff;
-      }
-      .help-card.urgent .help-call {
-        background: var(--danger);
-        color: #ffffff;
-      }
-      .help-copy {
-        border: 1px solid var(--border);
-        background: var(--surface-solid);
-        color: var(--ink);
-        border-radius: 10px;
-        padding: 0.48rem 0.75rem;
-        font-size: 0.8rem;
-        font-weight: 700;
-        cursor: pointer;
-        transition: border-color 0.15s ease, background 0.15s ease;
-      }
-      .help-copy:hover { border-color: var(--primary); }
-      .help-copy.copied {
-        border-color: var(--success);
-        background: var(--success-soft);
-        color: var(--success);
-      }
-
-      /* Founder / Author Section */
-      .author-card {
-        background: var(--surface);
-        border: 1px solid var(--border-strong);
-        border-radius: 22px;
-        padding: 2.1rem;
-        box-shadow: var(--shadow-md);
-        display: grid;
-        grid-template-columns: auto minmax(0, 1fr);
-        gap: 1.85rem;
-        align-items: start;
-      }
-      .author-avatar {
-        width: 96px;
-        height: 96px;
-        border-radius: 26px;
-        background: linear-gradient(135deg, #0d4b5c 0%, #0ea5a4 55%, #d95d1e 100%);
-        color: #ffffff;
-        display: grid;
-        place-items: center;
-        font-size: 2rem;
-        font-weight: 700;
-        box-shadow: 0 12px 26px rgba(13, 75, 92, 0.28);
-      }
-      .author-role {
-        font-size: 0.76rem;
-        font-weight: 800;
-        text-transform: uppercase;
-        letter-spacing: 0.08em;
-        color: var(--accent);
-        margin-bottom: 0.25rem;
-      }
-      .author-name {
-        margin: 0 0 0.7rem;
-        font-size: clamp(1.5rem, 2.8vw, 1.9rem);
-        color: var(--ink-strong);
-      }
-      .author-tags {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.45rem;
-        margin-bottom: 1.1rem;
-      }
-      .author-tag {
-        font-size: 0.79rem;
-        font-weight: 700;
-        padding: 0.3rem 0.78rem;
-        border-radius: 999px;
-        background: var(--primary-soft);
-        color: var(--primary);
-        border: 1px solid var(--border-strong);
-      }
-      .author-bio {
-        margin: 0 0 0.75rem;
-        color: var(--muted);
-        font-size: 0.95rem;
-        max-width: 72ch;
-      }
-      .author-bio-or {
-        margin: 0 0 1.35rem;
-        color: var(--muted);
-        font-size: 0.92rem;
-        max-width: 72ch;
-      }
-      .cred-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
-        gap: 0.8rem;
-      }
-      .cred-item {
-        background: var(--surface-solid);
-        border: 1px solid var(--border);
-        border-radius: 13px;
-        padding: 0.85rem 1rem;
-      }
-      .cred-title {
-        font-weight: 800;
-        font-size: 0.92rem;
-        color: var(--ink-strong);
-      }
-      .cred-place {
-        font-size: 0.81rem;
-        color: var(--muted);
-        margin-top: 0.15rem;
-      }
-
-      /* Footer */
-      footer {
-        background: #06141c;
-        color: #cbd5e1;
-        padding: 2.8rem 0 2.4rem;
-        border-top: 1px solid rgba(45, 212, 191, 0.16);
-        font-size: 0.87rem;
-      }
-      .footer-grid {
-        display: grid;
-        grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.8fr);
-        gap: 1.75rem;
-        align-items: start;
-      }
-      .footer-brand {
-        color: #ffffff;
-        font-size: 1.08rem;
-        font-weight: 800;
-      }
-      .disclaimer {
-        color: #94a3b8;
-        font-size: 0.83rem;
-        margin: 0.55rem 0 0;
-        max-width: 68ch;
-      }
-      .footer-right {
-        display: flex;
-        flex-direction: column;
-        align-items: flex-end;
-        gap: 0.7rem;
-        text-align: right;
-      }
-      .back-to-top {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.4rem;
-        padding: 0.5rem 0.95rem;
-        border-radius: 999px;
-        border: 1px solid rgba(94, 234, 212, 0.35);
-        background: rgba(45, 212, 191, 0.12);
-        color: #99f6e4;
-        font-size: 0.82rem;
-        font-weight: 700;
-        cursor: pointer;
-        text-decoration: none;
-        transition: background 0.15s ease, transform 0.15s ease;
-      }
-      .back-to-top:hover {
-        background: rgba(45, 212, 191, 0.24);
-        transform: translateY(-2px);
-      }
-
-      /* Language Filter Visibility */
-      body[data-lang='en'] .only-or { display: none !important; }
-      body[data-lang='or'] .only-en { display: none !important; }
-      body[data-lang='all'] .only-or-when-or { display: none !important; }
-      body[data-lang='en'] .only-or-when-or { display: none !important; }
-
-      /* Responsive Breakpoints */
-      @media (max-width: 960px) {
-        .hero-inner { grid-template-columns: 1fr; }
-        .nav-links { display: none; }
-        .mobile-nav { display: flex; }
-      }
-      @media (max-width: 680px) {
-        section { padding: 2.5rem 0; }
-        .hero { padding: 2.6rem 0 2.8rem; }
-        .gh-shell { padding: 1.25rem; }
-        .author-card { grid-template-columns: 1fr; padding: 1.4rem; gap: 1.2rem; }
-        .author-avatar { width: 76px; height: 76px; font-size: 1.6rem; border-radius: 20px; }
-        .footer-grid { grid-template-columns: 1fr; }
-        .footer-right { align-items: flex-start; text-align: left; }
-        .stats-panel { gap: 0.65rem; padding: 1rem; }
-      }
-    </style>
-  </head>
-
-  <body data-lang="all" id="top">
-    <a href="#main-content" class="skip-link">Skip to main content</a>
-    <div id="scroll-progress" class="scroll-progress" aria-hidden="true"></div>
-
-    <!-- 2A. Top Emergency Alert Ticker -->
-    <div class="top-ticker" role="region" aria-label="Emergency Odisha Helplines">
-      <div class="container ticker-inner">
-        <div class="ticker-item">
-          <span class="pulse-dot" aria-hidden="true"></span>
-          <span class="only-en">UPI / Cyber Fraud? Call</span>
-          <span class="odia only-or">ସାଇବର / UPI ଠକେଇ?</span>
-          <a href="tel:1930" class="ticker-tel">1930</a>
-        </div>
-        <div class="ticker-item">
-          <span class="only-en">CM Grievance:</span>
-          <span class="odia only-or">ଜନ ଶୁଣାଣି:</span>
-          <a href="tel:155335" class="ticker-tel">155335</a>
-          <span aria-hidden="true">·</span>
-          <span class="only-en">Emergency:</span>
-          <span class="odia only-or">ଜରୁରୀକାଳୀନ:</span>
-          <a href="tel:112" class="ticker-tel">112</a>
-        </div>
-      </div>
-    </div>
-
-    <!-- 2B. Sticky Glass Header -->
-    <header class="site-header">
-      <div class="container">
-        <div class="nav-bar">
-          <a href="/" class="brand">
-            <div class="brand-mark serif" aria-hidden="true">CM</div>
-            <div class="brand-text">
-              <div class="brand-name">Common Man Odisha</div>
-              <div class="brand-sub odia">ସାଧାରଣ ମଣିଷର କଥା · cmodisha.com</div>
+          <div class="search-shell">
+            <div class="search-label">
+              <span>🔍 Instant Bilingual Search (English &amp; ଓଡ଼ିଆ)</span>
+              <span>Pagefind</span>
             </div>
-          </a>
+            <div id="search"></div>
+          </div>
 
-          <nav class="nav-links" aria-label="Primary navigation">
-            <a href="#writings">Writings</a>
-            <a href="#golden-hour">1930 Action Tool</a>
-            <a href="#portals">Portals</a>
-            <a href="#helplines">Helplines</a>
-            <a href="#about">Author</a>
-          </nav>
-
-          <div class="header-controls">
-            <div class="lang-switch" role="group" aria-label="Language filter">
-              <button type="button" class="lang-btn active" data-set-lang="all" aria-pressed="true">
-                Both / ଉଭୟ
-              </button>
-              <button type="button" class="lang-btn" data-set-lang="en" aria-pressed="false">
-                English
-              </button>
-              <button type="button" class="lang-btn odia" data-set-lang="or" aria-pressed="false">
-                ଓଡ଼ିଆ
-              </button>
-            </div>
-
-            <button
-              type="button"
-              id="theme-toggle"
-              class="theme-btn"
-              aria-label="Switch color theme"
-              title="Toggle Light / Dark Mode"
-            >
-              <span id="theme-icon" aria-hidden="true">🌙</span>
-            </button>
+          <!-- Concise 3-pill single-row desktop quick jumps -->
+          <div class="quick-pills" aria-label="Quick links">
+            <span class="quick-label">Quick Jump:</span>
+            <a href={firstEnGuideHref}>Jana Sunani Guide</a>
+            <a href={firstOrGuideHref} class="odia">ଜନ ଶୁଣାଣି</a>
+            <a href="#golden-hour">🚨 1930 Action Tool</a>
           </div>
         </div>
 
-        <nav class="mobile-nav" aria-label="Quick section links">
-          <a href="#writings">Writings</a>
-          <a href="#golden-hour">1930 Action Tool</a>
-          <a href="#portals">Portals</a>
-          <a href="#helplines">Helplines</a>
-          <a href="#about">Author</a>
-        </nav>
-      </div>
-    </header>
-
-    <main id="main-content">
-      <!-- 3. Editorial Hero + Live Pagefind Search + Live Portal Stats -->
-      <section class="hero">
-        <div class="container hero-inner">
-          <div>
-            <div class="eyebrow">✒️ Independent Citizen Awareness &amp; Creative Writing Portal</div>
-            <h1 class="serif">Voices of Everyday Odisha — Societal Reflections &amp; Civic Clarity.</h1>
-            <p class="hero-odia odia">
-              ସୃଜନଶୀଳ ଲେଖା ମାଧ୍ୟମରେ ଓଡ଼ିଶାର ସାମାଜିକ ବାସ୍ତବତା ଏବଂ ସାଧାରଣ ନାଗରିକଙ୍କ ପାଇଁ ସରଳ, ବିଶ୍ୱସ୍ତ ମାର୍ଗଦର୍ଶିକା।
-            </p>
-            <p class="hero-sub">
-              Bringing forward real societal issues of Odisha through expressive creative writing,
-              while empowering citizens with verified English &amp; Odia guides on public grievances,
-              cyber safety, and essential digital portals—free and middleman-free.
-            </p>
-
-            <div class="search-shell">
-              <div class="search-label">
-                <span>🔍 Instant Bilingual Search (English &amp; ଓଡ଼ିଆ)</span>
-                <span>Pagefind</span>
-              </div>
-              <div id="search"></div>
-            </div>
-
-            <div class="quick-pills">
-              <span>Quick Jump:</span>
-              <a href={firstEnGuideHref}>Jana Sunani Guide (EN)</a>
-              <a href={firstOrGuideHref} class="odia">ଜନ ଶୁଣାଣି ଗାଇଡ୍ (ଓଡ଼ିଆ)</a>
-              <a href="#golden-hour">🚨 1930 Golden Hour Tool</a>
-              <a href="#portals">Official Portals</a>
-            </div>
-          </div>
-
-          <aside class="stats-panel" aria-label="Portal highlights">
+        <aside class="stats-panel" aria-label="Portal highlights">
+          {showExactCount ? (
             <div class="stat-tile">
               <div class="stat-value">{totalPosts}</div>
-              <div class="stat-title">Published Guides</div>
+              <div class="stat-title">Published Articles</div>
               <div class="stat-meta odia">{enPosts.length} English · {orPosts.length} ଓଡ଼ିଆ</div>
             </div>
+          ) : (
             <div class="stat-tile">
-              <div class="stat-value accent">{helplines.length}</div>
-              <div class="stat-title">Verified Helplines</div>
-              <div class="stat-meta">1-tap Call &amp; Copy</div>
+              <div class="stat-value odia">EN + ଓଡ଼ିଆ</div>
+              <div class="stat-title">Dual-Language Access</div>
+              <div class="stat-meta">4 Core Pillars · Society &amp; Rights</div>
             </div>
-            <div class="stat-tile">
-              <div class="stat-value">{portals.length}</div>
-              <div class="stat-title">Official Portals</div>
-              <div class="stat-meta">Direct .gov.in Links</div>
-            </div>
-            <div class="stat-tile">
-              <div class="stat-value accent">100%</div>
-              <div class="stat-title">Free Bilingual Access</div>
-              <div class="stat-meta odia">ସମ୍ପୂର୍ଣ୍ଣ ମାଗଣା · ଉଭୟ ଭାଷାରେ</div>
-            </div>
-          </aside>
-        </div>
-      </section>
+          )}
+          <div class="stat-tile">
+            <div class="stat-value accent">{HELPLINES.length}</div>
+            <div class="stat-title">Verified Helplines</div>
+            <div class="stat-meta">1-tap Call, Copy &amp; Share</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-value">{OFFICIAL_PORTALS.length}</div>
+            <div class="stat-title">Official Portals</div>
+            <div class="stat-meta">Verified .gov.in Links</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-value accent">100%</div>
+            <div class="stat-title">Free &amp; Independent</div>
+            <div class="stat-meta odia">ସମ୍ପୂର୍ଣ୍ଣ ମାଗଣା · ନିରପେକ୍ଷ</div>
+          </div>
+        </aside>
+      </div>
+    </section>
 
-      <!-- 4. Interactive 1930 UPI / Cyber Fraud Golden Hour Action Checklist -->
-      <section id="golden-hour">
+    <!-- 2. Featured Essay Spotlight + Latest Creative Writings & Citizen Guides (#writings) -->
+    <section id="writings" class="section">
+      <div class="container">
+        <div class="sec-head">
+          <div>
+            <span class="sec-kicker">Editorial &amp; Citizen Archive</span>
+            <h2 class="serif">Featured Reading &amp; Latest Writings</h2>
+            <p>
+              Thoughtful reflections on Odisha society alongside verified step-by-step public guides
+              in English and Odia.
+            </p>
+          </div>
+          <div class="archive-links">
+            <a href="/en/" class="btn btn-ghost">All English →</a>
+            <a href="/or/" class="btn btn-ghost odia">ସମସ୍ତ ଓଡ଼ିଆ →</a>
+          </div>
+        </div>
+
+        <!-- Client-side Category Filter Pills -->
+        <div class="filter-bar" role="group" aria-label="Filter articles by category">
+          <button type="button" class="filter-pill active" data-cat-filter="all" aria-pressed="true">
+            All / ସମସ୍ତ
+          </button>
+          {detectedCategories.map((cat) => (
+            <button type="button" class="filter-pill" data-cat-filter={cat} aria-pressed="false">
+              <span class="only-en">{formatCategory(cat, 'en')}</span>
+              <span class="only-en only-or" aria-hidden="true"> · </span>
+              <span class="odia only-or">{formatCategory(cat, 'or')}</span>
+            </button>
+          ))}
+        </div>
+
+        <div class="writings-grid">
+          <!-- English Panel -->
+          <div class="panel only-en" data-lang-panel="en">
+            <div class="panel-head">
+              <h3 class="serif">English Essays &amp; Guides</h3>
+              <a href="/en/" class="panel-all-link">Browse all →</a>
+            </div>
+
+            <div class="post-list">
+              {enPosts.map((post, idx) => {
+                const summary = getPostSummary(post);
+                const readMin = getReadingMinutes(post);
+                const dateLabel = formatPostDate(getPostTimestamp(post), 'en');
+                const isLead = idx === 0;
+                return (
+                  <a
+                    href={getPostHref('en', post)}
+                    class={`post-item ${isLead ? 'post-featured' : ''}`}
+                    data-post-cat={post.data.category}
+                  >
+                    {isLead && <span class="lead-badge">★ Lead Reading</span>}
+                    <div class="post-meta-top">
+                      <span class="post-cat">{formatCategory(post.data.category, 'en')}</span>
+                      <span class="post-stats">
+                        {readMin} min read{dateLabel ? ` · ${dateLabel}` : ''}
+                      </span>
+                    </div>
+                    <div class={`post-title ${isLead ? 'serif lead-title' : ''}`}>
+                      {post.data.title || post.id}
+                    </div>
+                    {summary && <p class="post-desc">{summary}</p>}
+                    {isLead && <span class="lead-cta">Read Full Guide →</span>}
+                  </a>
+                );
+              })}
+              <div class="empty-filter" data-empty-panel="en">
+                No English articles in this category yet. Check back soon!
+              </div>
+            </div>
+          </div>
+
+          <!-- Odia Panel -->
+          <div class="panel only-or" data-lang-panel="or">
+            <div class="panel-head">
+              <h3 class="odia">ଓଡ଼ିଆ ଆଲେଖ୍ୟ ଓ ମାର୍ଗଦର୍ଶିକା</h3>
+              <a href="/or/" class="panel-all-link odia">ସମସ୍ତ ଦେଖନ୍ତୁ →</a>
+            </div>
+
+            <div class="post-list">
+              {orPosts.map((post, idx) => {
+                const summary = getPostSummary(post);
+                const readMin = getReadingMinutes(post);
+                const dateLabel = formatPostDate(getPostTimestamp(post), 'or');
+                const isLead = idx === 0;
+                return (
+                  <a
+                    href={getPostHref('or', post)}
+                    class={`post-item odia ${isLead ? 'post-featured' : ''}`}
+                    data-post-cat={post.data.category}
+                  >
+                    {isLead && <span class="lead-badge">★ ମୁଖ୍ୟ ଆଲେଖ୍ୟ</span>}
+                    <div class="post-meta-top">
+                      <span class="post-cat">{formatCategory(post.data.category, 'or')}</span>
+                      <span class="post-stats">
+                        {readMin} ମିନିଟ୍ ପଠନ{dateLabel ? ` · ${dateLabel}` : ''}
+                      </span>
+                    </div>
+                    <div class={`post-title ${isLead ? 'lead-title' : ''}`}>
+                      {post.data.title || post.id}
+                    </div>
+                    {summary && <p class="post-desc">{summary}</p>}
+                    {isLead && <span class="lead-cta">ସମ୍ପୂର୍ଣ୍ଣ ପଢ଼ନ୍ତୁ →</span>}
+                  </a>
+                );
+              })}
+              <div class="empty-filter odia" data-empty-panel="or">
+                ଏହି ବିଭାଗରେ ବର୍ତ୍ତମାନ କୌଣସି ଓଡ଼ିଆ ଆଲେଖ୍ୟ ନାହିଁ। ଶୀଘ୍ର ପ୍ରକାଶିତ ହେବ।
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <IkatDivider label="Sambalpuri Ikat geometric divider" />
+
+    <!-- 3. Reflection / Quote of the Week Band -->
+    <section class="reflection-band" aria-label="Reflection of the Week">
+      <div class="container">
+        <div class="reflection-card">
+          <div class="reflection-kicker">✦ Reflection of the Week · ସପ୍ତାହର ଚିନ୍ତନ</div>
+          <blockquote class="reflection-quote">
+            <p class="serif only-en">
+              “A society grows not merely through grand monuments, but when the quiet voice of its
+              common citizen is heard with dignity and answered with clarity.”
+            </p>
+            <p class="odia only-or reflection-or">
+              “ସମାଜ କେବଳ ବଡ଼ ଅଟ୍ଟାଳିକାରେ ନୁହେଁ, ବରଂ ସାଧାରଣ ମଣିଷର ନିରବ କଥା ଯେତେବେଳେ ସମ୍ମାନ ଓ ସ୍ପଷ୍ଟତାର ସହ
+              ଶୁଣାଯାଏ, ସେତେବେଳେ ପ୍ରକୃତ ଉନ୍ନତି ଘଟେ।”
+            </p>
+          </blockquote>
+          <div class="reflection-attr">— Common Man Odisha Editorial</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Four Editorial & Awareness Pillars (#themes) -->
+    <section id="themes" class="section">
+      <div class="container">
+        <div class="sec-head">
+          <div>
+            <span class="sec-kicker">Voice of Everyday Odisha</span>
+            <h2 class="serif">Our Four Editorial &amp; Awareness Pillars</h2>
+            <p class="odia">
+              ସୃଜନଶୀଳତା ଓ ନାଗରିକ ସଚେତନତାର ସମନ୍ୱୟ — Expressive Writing Paired with Civic Utility
+            </p>
+          </div>
+        </div>
+
+        <div class="grid-4">
+          {pillars.map((p) => (
+            <a href={p.href} class="card pillar-card">
+              <div class="pillar-top">
+                <div class="pillar-icon" aria-hidden="true">{p.icon}</div>
+                <span class="pillar-status only-en">{p.statusEn}</span>
+                <span class="pillar-status odia only-or-when-or">{p.statusOr}</span>
+              </div>
+              <h3 class="only-en">{p.enTitle}</h3>
+              <div class="pillar-or odia only-or">{p.orTitle}</div>
+              <p class="pillar-desc only-en">{p.enDesc}</p>
+              <p class="pillar-desc odia only-or" style="margin-top:0.35rem;">{p.orDesc}</p>
+              <span class="pillar-cta">
+                <span class="only-en">{p.ctaEn}</span>
+                <span class="only-en only-or" aria-hidden="true">·</span>
+                <span class="odia only-or">{p.ctaOr}</span>
+                <span aria-hidden="true">→</span>
+              </span>
+            </a>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <IkatDivider label="Sambalpuri Ikat geometric divider" />
+
+    <!-- 5. Verified Odisha Official Portals Directory (#portals) -->
+    <section id="portals" class="section section-alt">
+      <div class="container">
+        <div class="sec-head">
+          <div>
+            <span class="sec-kicker">Verified Public Directory</span>
+            <h2 class="serif">Essential Official Portals for Odisha Citizens</h2>
+            <p class="odia">
+              ସରକାରୀ ସେବା ପାଇଁ ସିଧାସଳଖ ବିଶ୍ୱସ୍ତ ୱେବସାଇଟ୍ ଲିଙ୍କ୍ — Always verify the official .gov.in / .nic.in domain.
+            </p>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          {OFFICIAL_PORTALS.map((portal) => (
+            <a
+              href={portal.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="card portal-card"
+            >
+              <div class="portal-head">
+                <div>
+                  <h3 class="only-en">{portal.nameEn}</h3>
+                  <div class="portal-or odia only-or">{portal.nameOr}</div>
+                </div>
+                <span class="portal-badge">{portal.badge}</span>
+              </div>
+              <p class="portal-desc only-en">{portal.descEn}</p>
+              <p class="portal-desc odia only-or">{portal.descOr}</p>
+              <div class="portal-trust">
+                <span class="trust-pill">
+                  ✓ <span class="only-en">{portal.verifiedEn}</span>
+                  <span class="odia only-or-when-or">{portal.verifiedOr}</span>
+                </span>
+              </div>
+              <div class="portal-foot">
+                <span class="portal-domain">{portal.domain}</span>
+                <span>Visit Portal ↗</span>
+              </div>
+            </a>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. Unified Citizen Emergency Zone: Collapsible 1930 Checklist + 8-Card Helplines Hub -->
+    <div class="emergency-zone">
+      <section id="golden-hour" class="section" style="padding-bottom:1.5rem;">
         <div class="container">
           <div class="gh-shell">
             <div class="gh-top">
               <div>
-                <span class="gh-badge">🚨 Emergency Action Tool · Golden Hour</span>
-                <h2 class="serif" style="margin:0;font-size:clamp(1.35rem,2.5vw,1.8rem);color:var(--ink-strong);">
-                  1930 UPI &amp; Cyber Fraud Golden Hour Checklist
-                </h2>
-                <p class="odia" style="margin:0.3rem 0 0;color:var(--muted);font-size:0.92rem;">
+                <span class="gh-badge">🚨 Citizen Emergency Utility · Golden Hour</span>
+                <h2 class="serif gh-heading">1930 UPI &amp; Cyber Fraud Action Checklist</h2>
+                <p class="odia gh-sub">
                   ସାଇବର କିମ୍ବା UPI ଠକେଇ ହେଲେ ପ୍ରଥମ ୧–୨ ଘଣ୍ଟା ମଧ୍ୟରେ ଏହି ୫ଟି ପଦକ୍ଷେପ ତୁରନ୍ତ ନିଅନ୍ତୁ।
                 </p>
               </div>
@@ -1756,544 +445,1201 @@ const jsonLd = {
                   rel="noopener noreferrer"
                   class="btn btn-primary"
                 >
-                  Open cybercrime.gov.in ↗
+                  cybercrime.gov.in ↗
                 </a>
-                <button type="button" id="gh-reset" class="btn btn-ghost">↺ Reset</button>
+                <button
+                  type="button"
+                  id="gh-toggle"
+                  class="btn btn-ghost"
+                  aria-expanded="true"
+                  aria-controls="gh-collapsible"
+                >
+                  ▾ Collapse Checklist
+                </button>
               </div>
             </div>
 
             <div class="gh-progress-row" aria-live="polite">
               <span id="gh-status">0 of 5 critical steps completed</span>
-              <span id="gh-percent" style="color:var(--primary);">0%</span>
+              <div class="gh-progress-right">
+                <span id="gh-percent" style="color:var(--primary);">0%</span>
+                <button type="button" id="gh-reset" class="gh-reset-link">↺ Reset</button>
+              </div>
             </div>
-            <div class="gh-bar-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="gh-bar-role">
+            <div
+              class="gh-bar-track"
+              role="progressbar"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="0"
+              id="gh-bar-role"
+            >
               <div class="gh-bar-fill" id="gh-bar-fill"></div>
             </div>
 
-            <div class="gh-list">
-              {goldenHourSteps.map((step, index) => (
-                <label class="gh-item" for={step.id}>
-                  <input type="checkbox" id={step.id} class="gh-check" />
-                  <div>
-                    <div class="gh-step-num">Step {index + 1}</div>
-                    <div class="gh-step-en only-en">{step.en}</div>
-                    <div class="gh-step-or odia only-or">{step.or}</div>
-                  </div>
-                </label>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
+            <div id="gh-collapsible" class="gh-collapsible">
+              <div class="gh-grid">
+                {GOLDEN_HOUR_STEPS.map((step, index) => (
+                  <label class="gh-item" for={step.id}>
+                    <input type="checkbox" id={step.id} class="gh-check" />
+                    <div>
+                      <div class="gh-step-num">Step {index + 1}</div>
+                      <div class="gh-step-en only-en">{step.en}</div>
+                      <div class="gh-step-or odia only-or">{step.or}</div>
+                    </div>
+                  </label>
+                ))}
 
-      <!-- 5. Latest Creative Writings & Citizen Guides (Dynamic + Filterable) -->
-      <section id="writings" class="section-alt">
-        <div class="container">
-          <div class="sec-head">
-            <div>
-              <span class="sec-kicker">Bilingual Archive</span>
-              <h2 class="serif">Latest Creative Writings &amp; Citizen Guides</h2>
-              <p>
-                Automatically synced from our English and Odia collections. Filter by category or
-                switch languages anytime.
-              </p>
-            </div>
-          </div>
-
-          <!-- Client-Side Category Filter Pills -->
-          <div class="filter-bar" role="group" aria-label="Filter articles by category">
-            <button type="button" class="filter-pill active" data-cat-filter="all" aria-pressed="true">
-              All / ସମସ୍ତ ({totalPosts})
-            </button>
-            {detectedCategories.map((cat) => (
-              <button type="button" class="filter-pill" data-cat-filter={cat} aria-pressed="false">
-                <span class="only-en">{formatCategory(cat, 'en')}</span>
-                <span class="only-en only-or"> · </span>
-                <span class="odia only-or">{formatCategory(cat, 'or')}</span>
-              </button>
-            ))}
-          </div>
-
-          <div class="writings-grid">
-            <!-- English Panel -->
-            <div class="panel only-en" data-lang-panel="en">
-              <div class="panel-head">
-                <h3 class="serif">English Essays &amp; Guides</h3>
-                <span class="pill-count" data-panel-count="en">{enPosts.length} Published</span>
-              </div>
-              <div class="post-list">
-                {enPosts.map((post) => {
-                  const summary = getSummary(post);
-                  const readMin = getReadingMinutes(post);
-                  const dateLabel = formatDate(post, 'en');
-                  return (
-                    <a
-                      href={getHref('en', post)}
-                      class="post-item"
-                      data-post-cat={post.data.category}
-                    >
-                      <div class="post-meta-top">
-                        <span class="post-cat">{formatCategory(post.data.category, 'en')}</span>
-                        <span class="post-stats">
-                          {readMin} min read{dateLabel ? ` · ${dateLabel}` : ''}
-                        </span>
-                      </div>
-                      <div class="post-title">{post.data.title || post.id}</div>
-                      {summary && <p class="post-desc">{summary}</p>}
+                <!-- Compact 6th cell pairing cleanly with Step 5 in 2-col desktop grid -->
+                <div class="gh-tip-card">
+                  <div class="gh-tip-title">⏱️ Why the First 60 Minutes Matter</div>
+                  <p class="only-en">
+                    Calling <strong>1930</strong> immediately lets bank nodal officers place a hold on
+                    fraudulent transfers before funds are withdrawn.
+                  </p>
+                  <p class="odia only-or">
+                    ପ୍ରଥମ ୬୦ ମିନିଟ୍ ମଧ୍ୟରେ <strong>1930</strong> କୁ କଲ୍ କଲେ ବ୍ୟାଙ୍କ ଟଙ୍କା ଫ୍ରିଜ୍ କରିପାରିବ।
+                  </p>
+                  <div class="gh-tip-links">
+                    <a href="https://sancharsaathi.gov.in/" target="_blank" rel="noopener noreferrer">
+                      Check SIMs on Sanchar Saathi ↗
                     </a>
-                  );
-                })}
-                <div class="empty-filter" data-empty-panel="en">
-                  No English articles in this category yet. Check back soon!
-                </div>
-              </div>
-            </div>
-
-            <!-- Odia Panel -->
-            <div class="panel only-or" data-lang-panel="or">
-              <div class="panel-head">
-                <h3 class="odia">ଓଡ଼ିଆ ଆଲେଖ୍ୟ ଓ ମାର୍ଗଦର୍ଶିକା</h3>
-                <span class="pill-count odia" data-panel-count="or">{orPosts.length} ପ୍ରକାଶିତ</span>
-              </div>
-              <div class="post-list">
-                {orPosts.map((post) => {
-                  const summary = getSummary(post);
-                  const readMin = getReadingMinutes(post);
-                  const dateLabel = formatDate(post, 'or');
-                  return (
-                    <a
-                      href={getHref('or', post)}
-                      class="post-item odia"
-                      data-post-cat={post.data.category}
-                    >
-                      <div class="post-meta-top">
-                        <span class="post-cat">{formatCategory(post.data.category, 'or')}</span>
-                        <span class="post-stats">
-                          {readMin} ମିନିଟ୍ ପଠନ{dateLabel ? ` · ${dateLabel}` : ''}
-                        </span>
-                      </div>
-                      <div class="post-title">{post.data.title || post.id}</div>
-                      {summary && <p class="post-desc">{summary}</p>}
-                    </a>
-                  );
-                })}
-                <div class="empty-filter odia" data-empty-panel="or">
-                  ଏହି ବିଭାଗରେ ବର୍ତ୍ତମାନ କୌଣସି ଓଡ଼ିଆ ଆଲେଖ୍ୟ ନାହିଁ। ଶୀଘ୍ର ପ୍ରକାଶିତ ହେବ।
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 6. Editorial Pillars ("Voice of Everyday Odisha") -->
-      <section id="pillars">
-        <div class="container">
-          <div class="sec-head">
-            <div>
-              <span class="sec-kicker">Voice of Everyday Odisha</span>
-              <h2 class="serif">Our Four Editorial &amp; Awareness Pillars</h2>
-              <p class="odia">
-                ସୃଜନଶୀଳତା ଓ ନାଗରିକ ସଚେତନତାର ସମନ୍ୱୟ — Expressive Writing Paired with Civic Utility
-              </p>
-            </div>
-          </div>
-
-          <div class="grid-4">
-            {pillars.map((p) => (
-              <a href={p.href} class="card pillar-card">
-                <div class="pillar-top">
-                  <div class="pillar-icon" aria-hidden="true">{p.icon}</div>
-                  <span class="pillar-status only-en">{p.statusEn}</span>
-                  <span class="pillar-status odia only-or-when-or">{p.statusOr}</span>
-                </div>
-                <h3 class="only-en">{p.enTitle}</h3>
-                <div class="pillar-or odia only-or">{p.orTitle}</div>
-                <p class="pillar-desc only-en">{p.enDesc}</p>
-                <p class="pillar-desc odia only-or" style="margin-top:0.35rem;">{p.orDesc}</p>
-                <span class="pillar-cta">
-                  <span class="only-en">{p.ctaEn}</span>
-                  <span class="only-en only-or" aria-hidden="true">·</span>
-                  <span class="odia only-or">{p.ctaOr}</span>
-                  <span aria-hidden="true">→</span>
-                </span>
-              </a>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <!-- 7. Verified Odisha Official Portals Quick Directory -->
-      <section id="portals" class="section-alt">
-        <div class="container">
-          <div class="sec-head">
-            <div>
-              <span class="sec-kicker">Verified Public Directory</span>
-              <h2 class="serif">Essential Official Portals for Odisha Citizens</h2>
-              <p class="odia">
-                ସରକାରୀ ସେବା ପାଇଁ ସିଧାସଳଖ ବିଶ୍ୱସ୍ତ ୱେବସାଇଟ୍ ଲିଙ୍କ୍ — Always verify the official .gov.in / .nic.in domain.
-              </p>
-            </div>
-          </div>
-
-          <div class="grid-3">
-            {portals.map((portal) => (
-              <a
-                href={portal.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                class="card portal-card"
-              >
-                <div class="portal-head">
-                  <div>
-                    <h3 class="only-en">{portal.nameEn}</h3>
-                    <div class="portal-or odia only-or">{portal.nameOr}</div>
                   </div>
-                  <span class="portal-badge">{portal.badge}</span>
                 </div>
-                <p class="portal-desc only-en">{portal.descEn}</p>
-                <p class="portal-desc odia only-or">{portal.descOr}</p>
-                <div class="portal-foot">
-                  <span class="portal-domain">{portal.domain}</span>
-                  <span>Visit Portal ↗</span>
-                </div>
-              </a>
-            ))}
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
-      <!-- 8. Complete Odisha Emergency & Citizen Helplines Hub (8 Cards) -->
-      <section id="helplines">
+      <section id="helplines" class="section" style="padding-top:1.25rem;">
         <div class="container">
           <div class="sec-head">
             <div>
               <span class="sec-kicker">Instant Citizen Assistance</span>
               <h2 class="serif">Complete Odisha Emergency &amp; Citizen Helplines</h2>
               <p class="odia">
-                ଜରୁରୀକାଳୀନ ସହାୟତା ପାଇଁ ସିଧାସଳଖ କଲ୍ କରନ୍ତୁ କିମ୍ବା ନମ୍ବର କପି କରନ୍ତୁ — Tap to call or copy any verified number.
+                ଜରୁରୀକାଳୀନ ସହାୟତା ପାଇଁ ସିଧାସଳଖ କଲ୍ କରନ୍ତୁ, କପି କରନ୍ତୁ କିମ୍ବା WhatsApp ରେ ସେୟାର କରନ୍ତୁ।
               </p>
             </div>
           </div>
 
           <div class="grid-4">
-            {helplines.map((h) => (
-              <div class={`card help-card ${h.urgent ? 'urgent' : ''}`}>
-                <div>
-                  <div class="help-top">
-                    <span class="help-num">{h.num}</span>
-                    <span class="help-tag">{h.tag}</span>
+            {HELPLINES.map((h) => {
+              const waMsg = `Odisha Citizen Helpline — ${h.en} (${h.or}): ${h.num} (via cmodisha.com)`;
+              return (
+                <div class={`card help-card ${h.urgent ? 'urgent' : ''}`}>
+                  <div>
+                    <div class="help-top">
+                      <span class="help-num">{h.num}</span>
+                      <span class="help-tag">{h.tag}</span>
+                    </div>
+                    <div class="help-name only-en">{h.en}</div>
+                    <div class="help-or odia only-or">{h.or}</div>
+                    <div class="help-sub only-en">{h.subEn}</div>
+                    <div class="help-sub odia only-or">{h.subOr}</div>
                   </div>
-                  <div class="help-name only-en">{h.en}</div>
-                  <div class="help-or odia only-or">{h.or}</div>
-                  <div class="help-sub only-en">{h.subEn}</div>
-                  <div class="help-sub odia only-or">{h.subOr}</div>
-                </div>
 
-                <div class="help-actions">
-                  <a href={`tel:${h.num}`} class="help-call" aria-label={`Call ${h.num} for ${h.en}`}>
-                    📞 Call {h.num}
-                  </a>
-                  <button
-                    type="button"
-                    class="help-copy"
-                    data-copy-num={h.num}
-                    aria-label={`Copy helpline number ${h.num}`}
-                  >
-                    Copy
-                  </button>
+                  <div class="help-actions">
+                    <a href={`tel:${h.num}`} class="help-call" aria-label={`Call ${h.num} for ${h.en}`}>
+                      📞 Call {h.num}
+                    </a>
+                    <button
+                      type="button"
+                      class="help-copy"
+                      data-copy-num={h.num}
+                      aria-label={`Copy helpline number ${h.num}`}
+                    >
+                      Copy
+                    </button>
+                    <a
+                      href={`https://wa.me/?text=${encodeURIComponent(waMsg)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="help-wa"
+                      aria-label={`Share ${h.num} helpline on WhatsApp`}
+                      title="Share on WhatsApp"
+                    >
+                      💬
+                    </a>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </section>
+    </div>
 
-      <!-- 9. Founder, Author & Admin Section -->
-      <section id="about" class="section-alt">
-        <div class="container">
-          <div class="sec-head">
-            <div>
-              <span class="sec-kicker">Behind Common Man Odisha</span>
-              <h2 class="serif">Founder, Author &amp; Admin</h2>
-              <p class="odia">ପୋର୍ଟାଲର ପ୍ରତିଷ୍ଠାତା, ଲେଖକ ଓ ପରିଚାଳକଙ୍କ ପରିଚୟ</p>
-            </div>
-          </div>
+    <IkatDivider label="Sambalpuri Ikat geometric divider" />
 
-          <div class="author-card">
-            <div class="author-avatar serif" aria-hidden="true">RB</div>
-
-            <div>
-              <div class="author-role">Founder · Author · Administrator — Common Man Odisha</div>
-              <h3 class="author-name serif">Mr. Ramesh Biswal</h3>
-
-              <div class="author-tags">
-                <span class="author-tag">✒️ Creative Content Writer</span>
-                <span class="author-tag">💻 Tech Enthusiast</span>
-                <span class="author-tag">🎓 Educator &amp; Academic</span>
-                <span class="author-tag">🌿 Literary Voice for Social Awareness</span>
-              </div>
-
-              <p class="author-bio only-en">
-                Bringing together the discipline of literature, the clarity of pedagogy, and the
-                reach of modern web technology, <strong>Mr. Ramesh Biswal</strong> founded
-                <strong>Common Man Odisha (cmodisha.com)</strong> as an independent bilingual space.
-                Here, expressive creative writing gives voice to everyday societal realities across
-                Odisha while complex public systems, citizen rights, and digital safety practices are
-                translated into clear, actionable English and Odia resources for every household.
-              </p>
-
-              <p class="author-bio-or odia only-or">
-                ସାହିତ୍ୟର ସମ୍ବେଦନଶୀଳତା, ଶିକ୍ଷାଦାନର ସ୍ପଷ୍ଟତା ଏବଂ ଆଧୁନିକ ୱେବ୍ ପ୍ରଯୁକ୍ତିବିଦ୍ୟାର ସମନ୍ୱୟରେ
-                <strong>ଶ୍ରୀ ରମେଶ ବିଶ୍ୱାଳ</strong>ଙ୍କ ଦ୍ୱାରା ପ୍ରତିଷ୍ଠିତ
-                <strong>Common Man Odisha (cmodisha.com)</strong> ଏକ ସ୍ୱାଧୀନ ଦ୍ୱିଭାଷୀ ମଞ୍ଚ।
-                ଓଡ଼ିଶାର ସାଧାରଣ ମଣିଷର ସାମାଜିକ ବାସ୍ତବତାକୁ ସୃଜନଶୀଳ ଲେଖା ମାଧ୍ୟମରେ ଉପସ୍ଥାପନ କରିବା ସହ
-                ସରକାରୀ ସେବା, ନାଗରିକ ଅଧିକାର ଓ ସାଇବର ସୁରକ୍ଷାକୁ ସରଳ ଓଡ଼ିଆ ଓ ଇଂରାଜୀରେ ପହଞ୍ଚାଇବା ଏହାର ମୂଳ ଲକ୍ଷ୍ୟ।
-              </p>
-
-              <div class="cred-grid">
-                {credentials.map((c) => (
-                  <div class="cred-item">
-                    <div class="cred-title">{c.title}</div>
-                    <div class="cred-place">{c.place}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
+    <!-- 7. Founder, Author & Admin (#about) -->
+    <section id="about" class="section section-alt">
+      <div class="container">
+        <div class="sec-head">
+          <div>
+            <span class="sec-kicker">Behind Common Man Odisha</span>
+            <h2 class="serif">Founder, Author &amp; Admin</h2>
+            <p class="odia">ପୋର୍ଟାଲର ପ୍ରତିଷ୍ଠାତା, ଲେଖକ ଓ ପରିଚାଳକଙ୍କ ପରିଚୟ</p>
           </div>
         </div>
-      </section>
-    </main>
 
-    <!-- 10. Footer -->
-    <footer>
-      <div class="container footer-grid">
-        <div>
-          <div class="footer-brand">Common Man Odisha (cmodisha.com)</div>
-          <p class="disclaimer only-en">
-            <strong>Independent Non-Government Portal:</strong> Common Man Odisha is an independent
-            citizen awareness and creative writing initiative founded and managed by Mr. Ramesh Biswal.
-            This website is <strong>not</strong> affiliated with, endorsed by, or connected to the
-            Government of Odisha or any government agency. All guides and links are shared purely for
-            public education and citizen convenience.
-          </p>
-          <p class="disclaimer odia only-or">
-            <strong>ସ୍ୱାଧୀନ ଅଣ-ସରକାରୀ ପୋର୍ଟାଲ୍:</strong> Common Man Odisha (cmodisha.com) ଶ୍ରୀ ରମେଶ ବିଶ୍ୱାଳଙ୍କ
-            ଦ୍ୱାରା ପରିଚାଳିତ ଏକ ସ୍ୱାଧୀନ ନାଗରିକ ସଚେତନତା ଓ ସୃଜନଶୀଳ ଲେଖା ପ୍ଲାଟଫର୍ମ। ଏହା ଓଡ଼ିଶା ସରକାର କିମ୍ବା
-            କୌଣସି ସରକାରୀ ସଂସ୍ଥାର ଅଧିକୃତ ୱେବସାଇଟ୍ <strong>ନୁହେଁ</strong>।
-          </p>
-        </div>
+        <div class="author-card">
+          <AuthorAvatar size="lg" />
 
-        <div class="footer-right">
-          <a href="#top" class="back-to-top" id="back-to-top">↑ Back to Top</a>
-          <div>© {new Date().getFullYear()} Mr. Ramesh Biswal</div>
-          <div class="odia" style="color:#94a3b8;font-size:0.8rem;">
-            ଓଡ଼ିଶାର ସାଧାରଣ ନାଗରିକଙ୍କ ପାଇଁ ସମର୍ପିତ
+          <div>
+            <div class="author-role">{AUTHOR.role}</div>
+            <h3 class="author-name serif">{AUTHOR.name}</h3>
+
+            <div class="author-tags">
+              {AUTHOR.tags.map((tag) => (
+                <span class="author-tag">{tag}</span>
+              ))}
+            </div>
+
+            <p class="author-bio only-en">{AUTHOR.bioEn}</p>
+            <p class="author-bio-or odia only-or">{AUTHOR.bioOr}</p>
+
+            <div class="cred-grid">
+              {AUTHOR.credentials.map((c) => (
+                <div class="cred-item">
+                  <div class="cred-title">{c.title}</div>
+                  <div class="cred-place">{c.place}</div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </div>
-    </footer>
+    </section>
 
-    <!-- Lightweight Vanilla JS -->
-    <script is:inline>
-      document.addEventListener('DOMContentLoaded', () => {
-        /* 1. Scroll Progress Bar */
-        const progressEl = document.getElementById('scroll-progress');
-        const updateScroll = () => {
-          if (!progressEl) return;
-          const scrollTop = window.scrollY || document.documentElement.scrollTop;
-          const docHeight = document.documentElement.scrollHeight - window.innerHeight;
-          const pct = docHeight > 0 ? Math.min(100, Math.max(0, (scrollTop / docHeight) * 100)) : 0;
-          progressEl.style.width = pct + '%';
-        };
-        window.addEventListener('scroll', updateScroll, { passive: true });
-        updateScroll();
+    <!-- 8. Citizen Story / Issue Contribution Callout -->
+    <ContributeCallout lang="all" />
+  </main>
 
-        /* 2. Light / Dark Theme Toggle (persisted) */
-        const themeBtn = document.getElementById('theme-toggle');
-        const themeIcon = document.getElementById('theme-icon');
-        const syncThemeIcon = () => {
-          const current = document.documentElement.getAttribute('data-theme') || 'light';
-          if (themeIcon) themeIcon.textContent = current === 'dark' ? '☀️' : '🌙';
-          if (themeBtn) {
-            themeBtn.setAttribute(
-              'aria-label',
-              current === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
-            );
-          }
-        };
-        syncThemeIcon();
-        themeBtn?.addEventListener('click', () => {
-          const current = document.documentElement.getAttribute('data-theme') || 'light';
-          const next = current === 'dark' ? 'light' : 'dark';
-          document.documentElement.setAttribute('data-theme', next);
-          try { localStorage.setItem('cmodisha-theme', next); } catch (_) {}
-          syncThemeIcon();
+  <script is:inline>
+    document.addEventListener('DOMContentLoaded', () => {
+      /* Pagefind Search Safe Init */
+      const searchEl = document.getElementById('search');
+      if (searchEl && typeof window.PagefindUI !== 'undefined') {
+        new window.PagefindUI({
+          element: '#search',
+          showSubResults: true,
+          resetStyles: false,
         });
+      } else if (searchEl) {
+        searchEl.innerHTML =
+          '<p style="margin:0;font-size:0.86rem;color:var(--muted);">Search index activates automatically after running <code>npm run build</code> with Pagefind.</p>';
+      }
 
-        /* 3. Bilingual Filter Toggle (persisted) */
-        const langButtons = document.querySelectorAll('[data-set-lang]');
-        const applyLang = (lang) => {
-          const valid = lang === 'en' || lang === 'or' ? lang : 'all';
-          document.body.setAttribute('data-lang', valid);
-          langButtons.forEach((btn) => {
-            const active = btn.getAttribute('data-set-lang') === valid;
-            btn.classList.toggle('active', active);
-            btn.setAttribute('aria-pressed', String(active));
-          });
-        };
-        try {
-          const savedLang = localStorage.getItem('cmodisha-lang');
-          if (savedLang) applyLang(savedLang);
-        } catch (_) {}
-        langButtons.forEach((btn) => {
-          btn.addEventListener('click', () => {
-            const lang = btn.getAttribute('data-set-lang') || 'all';
-            applyLang(lang);
-            try { localStorage.setItem('cmodisha-lang', lang); } catch (_) {}
-          });
+      /* Interactive 1930 Golden Hour Checklist + Collapsible Toggle */
+      const checks = Array.from(document.querySelectorAll('.gh-check'));
+      const ghFill = document.getElementById('gh-bar-fill');
+      const ghRole = document.getElementById('gh-bar-role');
+      const ghStatus = document.getElementById('gh-status');
+      const ghPercent = document.getElementById('gh-percent');
+      const ghReset = document.getElementById('gh-reset');
+      const ghToggle = document.getElementById('gh-toggle');
+      const ghBox = document.getElementById('gh-collapsible');
+      const GH_KEY = 'cmodisha-gh-1930';
+
+      const setCollapsed = (collapsed) => {
+        if (!ghBox || !ghToggle) return;
+        ghBox.classList.toggle('is-collapsed', collapsed);
+        ghToggle.setAttribute('aria-expanded', String(!collapsed));
+        ghToggle.textContent = collapsed ? '▸ Expand Checklist' : '▾ Collapse Checklist';
+      };
+
+      /* Default compactly collapsed on small mobile screens, expanded on desktop */
+      if (window.innerWidth < 680) {
+        setCollapsed(true);
+      }
+
+      ghToggle?.addEventListener('click', () => {
+        const isCollapsed = ghBox?.classList.contains('is-collapsed');
+        setCollapsed(!isCollapsed);
+      });
+
+      const updateChecklistUI = () => {
+        const total = checks.length;
+        let done = 0;
+        const state = {};
+        checks.forEach((cb) => {
+          const isChecked = cb.checked;
+          state[cb.id] = isChecked;
+          if (isChecked) done++;
+          cb.closest('.gh-item')?.classList.toggle('checked', isChecked);
         });
-
-        /* 4. Pagefind Search Safe Init */
-        const searchEl = document.getElementById('search');
-        if (searchEl && typeof window.PagefindUI !== 'undefined') {
-          new window.PagefindUI({
-            element: '#search',
-            showSubResults: true,
-            resetStyles: false,
-          });
-        } else if (searchEl) {
-          searchEl.innerHTML =
-            '<p style="margin:0;font-size:0.86rem;color:var(--muted);">Search index activates automatically after running <code>npm run build</code> with Pagefind.</p>';
+        const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+        if (ghFill) ghFill.style.width = pct + '%';
+        if (ghRole) ghRole.setAttribute('aria-valuenow', String(pct));
+        if (ghPercent) ghPercent.textContent = pct + '%';
+        if (ghStatus) {
+          ghStatus.textContent =
+            done === total
+              ? 'All 5 Golden Hour steps completed! Keep your Acknowledgement Number safe.'
+              : `${done} of ${total} critical steps completed`;
         }
+        try { localStorage.setItem(GH_KEY, JSON.stringify(state)); } catch (_) {}
+      };
 
-        /* 5. Interactive 1930 Golden Hour Checklist */
-        const checks = Array.from(document.querySelectorAll('.gh-check'));
-        const ghFill = document.getElementById('gh-bar-fill');
-        const ghRole = document.getElementById('gh-bar-role');
-        const ghStatus = document.getElementById('gh-status');
-        const ghPercent = document.getElementById('gh-percent');
-        const ghReset = document.getElementById('gh-reset');
-        const GH_KEY = 'cmodisha-gh-1930';
-
-        const updateChecklistUI = () => {
-          const total = checks.length;
-          let done = 0;
-          const state = {};
-          checks.forEach((cb) => {
-            const isChecked = cb.checked;
-            state[cb.id] = isChecked;
-            if (isChecked) done++;
-            cb.closest('.gh-item')?.classList.toggle('checked', isChecked);
-          });
-          const pct = total > 0 ? Math.round((done / total) * 100) : 0;
-          if (ghFill) ghFill.style.width = pct + '%';
-          if (ghRole) ghRole.setAttribute('aria-valuenow', String(pct));
-          if (ghPercent) ghPercent.textContent = pct + '%';
-          if (ghStatus) {
-            ghStatus.textContent =
-              done === total
-                ? 'All 5 Golden Hour steps completed! Keep your Acknowledgement Number safe.'
-                : `${done} of ${total} critical steps completed`;
-          }
-          try { localStorage.setItem(GH_KEY, JSON.stringify(state)); } catch (_) {}
-        };
-
-        try {
-          const saved = JSON.parse(localStorage.getItem(GH_KEY) || '{}');
-          checks.forEach((cb) => {
-            if (saved[cb.id]) cb.checked = true;
-          });
-        } catch (_) {}
-
-        checks.forEach((cb) => cb.addEventListener('change', updateChecklistUI));
-        ghReset?.addEventListener('click', () => {
-          checks.forEach((cb) => { cb.checked = false; });
-          updateChecklistUI();
+      try {
+        const saved = JSON.parse(localStorage.getItem(GH_KEY) || '{}');
+        checks.forEach((cb) => {
+          if (saved[cb.id]) cb.checked = true;
         });
+      } catch (_) {}
+
+      checks.forEach((cb) => cb.addEventListener('change', updateChecklistUI));
+      ghReset?.addEventListener('click', () => {
+        checks.forEach((cb) => { cb.checked = false; });
         updateChecklistUI();
+      });
+      updateChecklistUI();
 
-        /* 6. Client-Side Category Filtering */
-        const catButtons = document.querySelectorAll('[data-cat-filter]');
-        const postItems = document.querySelectorAll('[data-post-cat]');
-        const panels = document.querySelectorAll('[data-lang-panel]');
+      /* Client-Side Category Filter Pills */
+      const catButtons = document.querySelectorAll('[data-cat-filter]');
+      const postItems = document.querySelectorAll('[data-post-cat]');
+      const panels = document.querySelectorAll('[data-lang-panel]');
 
-        const applyCategory = (cat) => {
-          catButtons.forEach((btn) => {
-            const active = btn.getAttribute('data-cat-filter') === cat;
-            btn.classList.toggle('active', active);
-            btn.setAttribute('aria-pressed', String(active));
-          });
-
-          postItems.forEach((item) => {
-            const match = cat === 'all' || item.getAttribute('data-post-cat') === cat;
-            item.style.display = match ? '' : 'none';
-          });
-
-          panels.forEach((panel) => {
-            const lang = panel.getAttribute('data-lang-panel');
-            const items = panel.querySelectorAll('[data-post-cat]');
-            let visible = 0;
-            items.forEach((it) => {
-              if (it.style.display !== 'none') visible++;
-            });
-            const emptyEl = panel.querySelector(`[data-empty-panel="${lang}"]`);
-            if (emptyEl) emptyEl.style.display = visible === 0 ? 'block' : 'none';
-            const countEl = panel.querySelector(`[data-panel-count="${lang}"]`);
-            if (countEl) {
-              countEl.textContent = lang === 'or' ? `${visible} ପ୍ରକାଶିତ` : `${visible} Published`;
-            }
-          });
-        };
-
+      const applyCategory = (cat) => {
         catButtons.forEach((btn) => {
-          btn.addEventListener('click', () => {
-            applyCategory(btn.getAttribute('data-cat-filter') || 'all');
-          });
+          const active = btn.getAttribute('data-cat-filter') === cat;
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-pressed', String(active));
         });
 
-        /* 7. Helpline Copy Buttons */
-        const copyButtons = document.querySelectorAll('[data-copy-num]');
-        copyButtons.forEach((btn) => {
-          btn.addEventListener('click', async () => {
-            const num = btn.getAttribute('data-copy-num') || '';
-            if (!num) return;
-            let copied = false;
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-              try {
-                await navigator.clipboard.writeText(num);
-                copied = true;
-              } catch (_) {}
-            }
-            if (!copied) {
-              const ta = document.createElement('textarea');
-              ta.value = num;
-              ta.setAttribute('readonly', '');
-              ta.style.position = 'fixed';
-              ta.style.opacity = '0';
-              document.body.appendChild(ta);
-              ta.select();
-              try { copied = document.execCommand('copy'); } catch (_) {}
-              document.body.removeChild(ta);
-            }
-            if (copied) {
-              const prev = btn.textContent;
-              btn.textContent = 'Copied!';
-              btn.classList.add('copied');
-              setTimeout(() => {
-                btn.textContent = prev || 'Copy';
-                btn.classList.remove('copied');
-              }, 1600);
-            }
-          });
+        postItems.forEach((item) => {
+          const match = cat === 'all' || item.getAttribute('data-post-cat') === cat;
+          item.style.display = match ? '' : 'none';
         });
 
-        /* 8. Smooth Back to Top */
-        document.getElementById('back-to-top')?.addEventListener('click', (e) => {
-          e.preventDefault();
-          window.scrollTo({ top: 0, behavior: 'smooth' });
+        panels.forEach((panel) => {
+          const lang = panel.getAttribute('data-lang-panel');
+          const items = panel.querySelectorAll('[data-post-cat]');
+          let visible = 0;
+          items.forEach((it) => {
+            if (it.style.display !== 'none') visible++;
+          });
+          const emptyEl = panel.querySelector(`[data-empty-panel="${lang}"]`);
+          if (emptyEl) emptyEl.style.display = visible === 0 ? 'block' : 'none';
+        });
+      };
+
+      catButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          applyCategory(btn.getAttribute('data-cat-filter') || 'all');
         });
       });
-    </script>
-  </body>
-</html>
+
+      /* Helpline Copy Buttons */
+      document.querySelectorAll('[data-copy-num]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const num = btn.getAttribute('data-copy-num') || '';
+          if (!num) return;
+          let copied = false;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            try {
+              await navigator.clipboard.writeText(num);
+              copied = true;
+            } catch (_) {}
+          }
+          if (!copied) {
+            const ta = document.createElement('textarea');
+            ta.value = num;
+            ta.setAttribute('readonly', '');
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try { copied = document.execCommand('copy'); } catch (_) {}
+            document.body.removeChild(ta);
+          }
+          if (copied) {
+            const prev = btn.textContent;
+            btn.textContent = 'Copied!';
+            btn.classList.add('copied');
+            setTimeout(() => {
+              btn.textContent = prev || 'Copy';
+              btn.classList.remove('copied');
+            }, 1600);
+          }
+        });
+      });
+    });
+  </script>
+</BaseLayout>
+
+<style>
+  /* Hero */
+  .hero {
+    position: relative;
+    overflow: hidden;
+    background:
+      radial-gradient(circle at 82% 18%, rgba(20, 184, 166, 0.34) 0%, transparent 45%),
+      radial-gradient(circle at 12% 85%, rgba(217, 119, 6, 0.22) 0%, transparent 42%),
+      linear-gradient(135deg, #06212a 0%, #093240 52%, #071e28 100%);
+    color: #f8fafc;
+    padding: 3.4rem 0 3.6rem;
+    border-bottom: 3px solid var(--accent);
+  }
+  .hero::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+    background-size: 26px 26px;
+    pointer-events: none;
+  }
+  .hero-inner {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1.38fr) minmax(0, 0.82fr);
+    gap: 2rem;
+    align-items: center;
+  }
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(94, 234, 212, 0.32);
+    backdrop-filter: blur(8px);
+    padding: 0.3rem 0.85rem;
+    border-radius: 999px;
+    font-size: 0.77rem;
+    font-weight: 700;
+    color: #99f6e4;
+    margin-bottom: 1rem;
+  }
+  .hero h1 {
+    margin: 0 0 0.65rem;
+    font-size: clamp(1.85rem, 3.8vw, 2.9rem);
+    line-height: 1.16;
+    letter-spacing: -0.02em;
+    color: #ffffff;
+  }
+  .hero-odia {
+    margin: 0 0 0.9rem;
+    font-size: clamp(1.02rem, 2vw, 1.34rem);
+    color: #fde68a;
+    font-weight: 600;
+    line-height: 1.5;
+  }
+  .hero-sub {
+    margin: 0 0 1.45rem;
+    color: #cbd5e1;
+    font-size: 0.96rem;
+    max-width: 60ch;
+  }
+  .search-shell {
+    background: var(--surface-solid);
+    color: var(--ink);
+    border-radius: var(--radius);
+    padding: 0.85rem 1rem;
+    border: 1px solid rgba(94, 234, 212, 0.32);
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.3);
+    max-width: 640px;
+  }
+  .search-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--muted);
+    margin-bottom: 0.45rem;
+  }
+  .quick-pills {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 0.45rem;
+    margin-top: 1.05rem;
+    align-items: center;
+    font-size: 0.79rem;
+    color: #cbd5e1;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .quick-pills::-webkit-scrollbar {
+    display: none;
+  }
+  .quick-label {
+    flex-shrink: 0;
+    font-weight: 600;
+  }
+  .quick-pills a {
+    flex-shrink: 0;
+    white-space: nowrap;
+    text-decoration: none;
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.11);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    padding: 0.26rem 0.72rem;
+    border-radius: 999px;
+    font-weight: 600;
+    transition: background 0.15s ease, transform 0.15s ease;
+  }
+  .quick-pills a:hover {
+    background: rgba(45, 212, 191, 0.24);
+    border-color: rgba(94, 234, 212, 0.55);
+    transform: translateY(-1px);
+  }
+
+  .stats-panel {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-radius: 20px;
+    padding: 1.25rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.8rem;
+  }
+  .stat-tile {
+    background: rgba(6, 26, 34, 0.56);
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    border-radius: 14px;
+    padding: 0.95rem;
+  }
+  .stat-value {
+    font-size: 1.48rem;
+    font-weight: 800;
+    line-height: 1.18;
+    color: #5eead4;
+  }
+  .stat-value.accent {
+    color: #fdba74;
+  }
+  .stat-title {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #f8fafc;
+    margin-top: 0.25rem;
+  }
+  .stat-meta {
+    font-size: 0.72rem;
+    color: #94a3b8;
+    margin-top: 0.15rem;
+  }
+
+  /* Featured Essay & Writings */
+  .archive-links {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+  .writings-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+    gap: 1.4rem;
+  }
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.4rem;
+    box-shadow: var(--shadow-sm);
+    min-width: 0;
+  }
+  .panel-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 0.75rem;
+    margin-bottom: 1rem;
+  }
+  .panel-head h3 {
+    margin: 0;
+    font-size: 1.14rem;
+    color: var(--ink-strong);
+  }
+  .panel-all-link {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--primary);
+    text-decoration: none;
+  }
+  .panel-all-link:hover {
+    text-decoration: underline;
+  }
+  .post-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.95rem;
+  }
+  .post-item {
+    display: block;
+    padding: 1.05rem 1.1rem;
+    border-radius: 13px;
+    border: 1px solid var(--border);
+    background: var(--surface-solid);
+    text-decoration: none;
+    transition: border-color 0.16s ease, transform 0.16s ease, background 0.16s ease;
+  }
+  .post-item:hover {
+    border-color: var(--accent-deep);
+    background: var(--accent-soft);
+    transform: translateY(-1px);
+  }
+  .post-featured {
+    border-left: 4px solid var(--accent);
+    background: linear-gradient(135deg, var(--surface-solid) 65%, var(--primary-soft));
+    padding: 1.25rem 1.3rem;
+    box-shadow: var(--shadow-sm);
+  }
+  .lead-badge {
+    display: inline-block;
+    font-size: 0.69rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    padding: 0.18rem 0.58rem;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent-deep);
+    margin-bottom: 0.55rem;
+  }
+  .post-meta-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.35rem;
+  }
+  .post-cat {
+    font-size: 0.72rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--primary);
+  }
+  .post-stats {
+    font-size: 0.74rem;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .post-title {
+    margin: 0 0 0.35rem;
+    font-size: 1.02rem;
+    font-weight: 700;
+    line-height: 1.38;
+    color: var(--ink-strong);
+  }
+  .lead-title {
+    font-size: clamp(1.16rem, 2vw, 1.32rem);
+    line-height: 1.32;
+  }
+  .post-desc {
+    margin: 0;
+    font-size: 0.88rem;
+    color: var(--muted);
+  }
+  .lead-cta {
+    display: inline-block;
+    margin-top: 0.75rem;
+    font-size: 0.82rem;
+    font-weight: 800;
+    color: var(--accent-deep);
+  }
+  .empty-filter {
+    display: none;
+    padding: 1.1rem;
+    border-radius: 12px;
+    border: 1px dashed var(--border-strong);
+    color: var(--muted);
+    font-size: 0.88rem;
+    text-align: center;
+  }
+
+  /* Reflection of the Week Literary Band */
+  .reflection-band {
+    padding: 1.5rem 0 2.1rem;
+  }
+  .reflection-card {
+    background: linear-gradient(135deg, var(--surface) 0%, var(--bg-elevated) 100%);
+    border: 1px solid var(--border-strong);
+    border-left: 4px solid var(--accent);
+    border-radius: 18px;
+    padding: 1.55rem 1.85rem;
+    text-align: center;
+    box-shadow: var(--shadow-sm);
+  }
+  .reflection-kicker {
+    font-size: 0.73rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--accent-deep);
+    margin-bottom: 0.65rem;
+  }
+  .reflection-quote {
+    margin: 0 auto;
+    max-width: 68ch;
+  }
+  .reflection-quote p {
+    margin: 0;
+    font-size: clamp(1.06rem, 2vw, 1.28rem);
+    font-style: italic;
+    line-height: 1.55;
+    color: var(--ink-strong);
+  }
+  .reflection-or {
+    font-style: normal !important;
+    font-size: clamp(0.96rem, 1.7vw, 1.1rem) !important;
+    color: var(--primary) !important;
+    margin-top: 0.55rem !important;
+  }
+  .reflection-attr {
+    margin-top: 0.85rem;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--muted);
+  }
+
+  /* Editorial Pillars */
+  .pillar-card {
+    display: flex;
+    flex-direction: column;
+    text-decoration: none;
+  }
+  .pillar-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+  }
+  .pillar-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: var(--primary-soft);
+    display: grid;
+    place-items: center;
+    font-size: 1.35rem;
+  }
+  .pillar-status {
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    background: var(--bg-elevated);
+    color: var(--primary);
+    border: 1px solid var(--border);
+  }
+  .pillar-card h3 {
+    margin: 0 0 0.22rem;
+    font-size: 1.05rem;
+    color: var(--ink-strong);
+  }
+  .pillar-or {
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--primary);
+    margin-bottom: 0.45rem;
+  }
+  .pillar-desc {
+    margin: 0;
+    font-size: 0.87rem;
+    color: var(--muted);
+  }
+  .pillar-cta {
+    margin-top: auto;
+    padding-top: 0.85rem;
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--accent-deep);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+
+  /* Official Portals Directory */
+  .portal-card {
+    display: flex;
+    flex-direction: column;
+    text-decoration: none;
+  }
+  .portal-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.6rem;
+    margin-bottom: 0.5rem;
+  }
+  .portal-badge {
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    background: var(--primary-soft);
+    color: var(--primary);
+    white-space: nowrap;
+  }
+  .portal-card h3 {
+    margin: 0;
+    font-size: 1.03rem;
+    color: var(--ink-strong);
+  }
+  .portal-or {
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: var(--primary);
+    margin-top: 0.12rem;
+  }
+  .portal-desc {
+    margin: 0.42rem 0 0;
+    font-size: 0.86rem;
+    color: var(--muted);
+  }
+  .portal-trust {
+    margin-top: 0.7rem;
+  }
+  .trust-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.28rem;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--success);
+    background: var(--success-soft);
+    padding: 0.16rem 0.56rem;
+    border-radius: 999px;
+  }
+  .portal-foot {
+    margin-top: auto;
+    padding-top: 0.8rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--primary);
+    border-top: 1px solid var(--border);
+    margin-top: 0.85rem;
+  }
+  .portal-domain {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.74rem;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Unified Emergency Zone & Compact 2-Col Collapsible 1930 Checklist */
+  .gh-shell {
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 20px;
+    padding: 1.45rem 1.6rem;
+    box-shadow: var(--shadow-glow);
+    position: relative;
+    overflow: hidden;
+  }
+  .gh-shell::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: linear-gradient(90deg, var(--danger), var(--accent), var(--primary-bright));
+  }
+  .gh-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 1rem;
+  }
+  .gh-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.72rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    padding: 0.22rem 0.68rem;
+    border-radius: 999px;
+    background: var(--danger-soft);
+    color: var(--danger);
+    margin-bottom: 0.4rem;
+  }
+  .gh-heading {
+    margin: 0;
+    font-size: clamp(1.3rem, 2.3vw, 1.65rem);
+    color: var(--ink-strong);
+  }
+  .gh-sub {
+    margin: 0.25rem 0 0;
+    color: var(--muted);
+    font-size: 0.88rem;
+  }
+  .gh-actions {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+  .gh-progress-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.45rem;
+    font-size: 0.83rem;
+    font-weight: 700;
+  }
+  .gh-progress-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .gh-reset-link {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 0.1rem 0.3rem;
+    font-family: inherit;
+  }
+  .gh-reset-link:hover {
+    color: var(--primary);
+  }
+  .gh-bar-track {
+    width: 100%;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--bg-elevated);
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  .gh-bar-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--accent), var(--primary-bright), var(--success));
+    transition: width 0.25s ease;
+  }
+  .gh-collapsible {
+    margin-top: 1.05rem;
+    transition: opacity 0.2s ease;
+  }
+  .gh-collapsible.is-collapsed {
+    display: none;
+  }
+  .gh-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.7rem;
+  }
+  .gh-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 0.78rem 0.9rem;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--surface-solid);
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+  .gh-item:hover {
+    border-color: var(--primary);
+  }
+  .gh-item.checked {
+    border-color: var(--success);
+    background: var(--success-soft);
+  }
+  .gh-item input[type='checkbox'] {
+    width: 19px;
+    height: 19px;
+    margin-top: 0.15rem;
+    accent-color: var(--success);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .gh-step-num {
+    font-size: 0.7rem;
+    font-weight: 800;
+    color: var(--accent-deep);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .gh-step-en {
+    font-weight: 600;
+    font-size: 0.88rem;
+    line-height: 1.45;
+    color: var(--ink-strong);
+  }
+  .gh-step-or {
+    font-size: 0.82rem;
+    line-height: 1.45;
+    color: var(--muted);
+    margin-top: 0.15rem;
+  }
+  .gh-item.checked .gh-step-en {
+    text-decoration: line-through;
+    opacity: 0.8;
+  }
+  .gh-tip-card {
+    padding: 0.85rem 1rem;
+    border-radius: 12px;
+    border: 1px dashed var(--border-strong);
+    background: var(--primary-soft);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.3rem;
+  }
+  .gh-tip-title {
+    font-size: 0.82rem;
+    font-weight: 800;
+    color: var(--ink-strong);
+  }
+  .gh-tip-card p {
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--muted);
+    line-height: 1.45;
+  }
+  .gh-tip-links a {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--primary);
+    text-decoration: none;
+  }
+  .gh-tip-links a:hover {
+    text-decoration: underline;
+  }
+
+  /* Helplines */
+  .help-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 0.8rem;
+  }
+  .help-card.urgent {
+    border-left: 4px solid var(--danger);
+    background: linear-gradient(135deg, var(--danger-soft), var(--surface) 55%);
+  }
+  .help-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .help-num {
+    font-size: 1.6rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--primary);
+    line-height: 1;
+  }
+  .help-card.urgent .help-num {
+    color: var(--danger);
+  }
+  .help-tag {
+    font-size: 0.69rem;
+    font-weight: 800;
+    padding: 0.18rem 0.55rem;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent-deep);
+    white-space: nowrap;
+  }
+  .help-card.urgent .help-tag {
+    background: var(--danger-soft);
+    color: var(--danger);
+  }
+  .help-name {
+    font-weight: 700;
+    font-size: 0.95rem;
+    color: var(--ink-strong);
+  }
+  .help-or {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--primary);
+    margin-top: 0.1rem;
+  }
+  .help-sub {
+    font-size: 0.79rem;
+    color: var(--muted);
+    margin-top: 0.2rem;
+  }
+  .help-actions {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 0.4rem;
+    padding-top: 0.65rem;
+    border-top: 1px solid var(--border);
+  }
+  .help-call {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+    padding: 0.45rem 0.65rem;
+    border-radius: 9px;
+    background: var(--primary-soft);
+    color: var(--primary);
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-decoration: none;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  .help-call:hover {
+    background: var(--primary);
+    color: #ffffff;
+  }
+  .help-card.urgent .help-call {
+    background: var(--danger);
+    color: #ffffff;
+  }
+  .help-copy,
+  .help-wa {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--border);
+    background: var(--surface-solid);
+    color: var(--ink);
+    border-radius: 9px;
+    padding: 0.45rem 0.65rem;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: none;
+    font-family: inherit;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+  .help-copy:hover,
+  .help-wa:hover {
+    border-color: var(--primary);
+  }
+  .help-copy.copied {
+    border-color: var(--success);
+    background: var(--success-soft);
+    color: var(--success);
+  }
+
+  /* Founder / Author */
+  .author-card {
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 22px;
+    padding: 2rem;
+    box-shadow: var(--shadow-md);
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 1.75rem;
+    align-items: start;
+  }
+  .author-role {
+    font-size: 0.75rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--accent-deep);
+    margin-bottom: 0.25rem;
+  }
+  .author-name {
+    margin: 0 0 0.65rem;
+    font-size: clamp(1.5rem, 2.8vw, 1.88rem);
+    color: var(--ink-strong);
+  }
+  .author-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-bottom: 1.05rem;
+  }
+  .author-tag {
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 0.28rem 0.75rem;
+    border-radius: 999px;
+    background: var(--primary-soft);
+    color: var(--primary);
+    border: 1px solid var(--border-strong);
+  }
+  .author-bio {
+    margin: 0 0 0.7rem;
+    color: var(--muted);
+    font-size: 0.94rem;
+    max-width: 72ch;
+  }
+  .author-bio-or {
+    margin: 0 0 1.25rem;
+    color: var(--muted);
+    font-size: 0.91rem;
+    max-width: 72ch;
+  }
+  .cred-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+    gap: 0.75rem;
+  }
+  .cred-item {
+    background: var(--surface-solid);
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    padding: 0.85rem 1rem;
+  }
+  .cred-title {
+    font-weight: 800;
+    font-size: 0.91rem;
+    color: var(--ink-strong);
+  }
+  .cred-place {
+    font-size: 0.8rem;
+    color: var(--muted);
+    margin-top: 0.15rem;
+  }
+
+  @media (max-width: 960px) {
+    .hero-inner {
+      grid-template-columns: 1fr;
+    }
+    .gh-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+  @media (max-width: 680px) {
+    .hero {
+      padding: 2.5rem 0 2.7rem;
+    }
+    .gh-shell {
+      padding: 1.15rem;
+    }
+    .reflection-card {
+      padding: 1.25rem;
+    }
+    .author-card {
+      grid-template-columns: 1fr;
+      padding: 1.35rem;
+      gap: 1.15rem;
+    }
+    .stats-panel {
+      gap: 0.6rem;
+      padding: 0.95rem;
+    }
+  }
+</style>

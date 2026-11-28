@@ -1,0 +1,93 @@
+---
+interface Props {
+  lang?: 'en' | 'or' | 'all';
+  compact?: boolean;
+}
+const { lang = 'all', compact = false } = Astro.props;
+---
+
+<section class={`contribute-callout no-print ${compact ? 'is-compact' : ''}`} data-pagefind-ignore>
+  <div class={compact ? 'callout-box' : 'container'}>
+    <div class={compact ? 'callout-inner' : 'callout-box callout-inner'}>
+      <div class="callout-copy">
+        <span class="callout-kicker">
+          {lang === 'or' ? '✍️ ନାଗରିକ ସହଭାଗିତା' : '✍️ Citizen Voice · Odisha'}
+        </span>
+        {lang !== 'or' && (
+          <h3 class="serif only-en">Have an Odisha Issue or Story to Highlight?</h3>
+        )}
+        {lang !== 'en' && (
+          <h3 class="odia only-or">ଓଡ଼ିଶାର କୌଣସି ସାମାଜିକ ସମସ୍ୟା କିମ୍ବା କାହାଣୀ ଜଣାଇବାକୁ ଚାହୁଁଛନ୍ତି କି?</h3>
+        )}
+        {lang !== 'or' && (
+          <p class="only-en">
+            Suggest a civic hurdle, everyday reality, or topic for a bilingual creative essay or
+            step-by-step public guide.
+          </p>
+        )}
+        {lang !== 'en' && (
+          <p class="odia only-or">
+            ସୃଜନଶୀଳ ଲେଖା କିମ୍ବା ସରଳ ନାଗରିକ ମାର୍ଗଦର୍ଶିକା ପାଇଁ ଓଡ଼ିଶାର ଯେକୌଣସି ବିଷୟ ଆମକୁ ପ୍ରସ୍ତାବ ଦିଅନ୍ତୁ।
+          </p>
+        )}
+      </div>
+
+      <div class="callout-actions">
+        <a href="/contribute/" class="btn btn-accent">
+          {lang === 'or' ? 'ବିଷୟ ପ୍ରସ୍ତାବ ଦିଅନ୍ତୁ →' : 'Share a Story or Issue →'}
+        </a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .contribute-callout {
+    padding: 1.5rem 0 2.8rem;
+  }
+  .contribute-callout.is-compact {
+    padding: 2rem 0 0;
+  }
+  .callout-box {
+    background: linear-gradient(135deg, var(--primary-soft), var(--accent-soft));
+    border: 1px solid var(--border-strong);
+    border-radius: 18px;
+    padding: 1.5rem 1.75rem;
+    box-shadow: var(--shadow-sm);
+  }
+  .callout-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.25rem;
+    flex-wrap: wrap;
+  }
+  .callout-kicker {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--accent-deep);
+    margin-bottom: 0.3rem;
+  }
+  .callout-copy h3 {
+    margin: 0 0 0.3rem;
+    font-size: 1.22rem;
+    color: var(--ink-strong);
+  }
+  .callout-copy p {
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--muted);
+    max-width: 60ch;
+  }
+  .callout-actions {
+    flex-shrink: 0;
+  }
+  @media (max-width: 640px) {
+    .callout-box {
+      padding: 1.25rem;
+    }
+  }
+</style>

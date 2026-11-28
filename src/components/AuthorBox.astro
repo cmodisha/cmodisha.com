@@ -1,0 +1,128 @@
+---
+import { AUTHOR } from '../config/site';
+import AuthorAvatar from './AuthorAvatar.astro';
+
+interface Props {
+  lang?: 'en' | 'or' | 'all';
+}
+const { lang = 'all' } = Astro.props;
+---
+
+<aside class="author-box" aria-label="About the Author" data-pagefind-ignore>
+  <AuthorAvatar size="sm" />
+
+  <div class="author-box-body">
+    <div class="author-box-role">{AUTHOR.role}</div>
+    <div class="author-box-header">
+      <h3 class="author-box-name serif">{AUTHOR.name}</h3>
+      <a href="/#about" class="author-box-link">
+        {lang === 'or' ? 'ସମ୍ପୂର୍ଣ୍ଣ ପରିଚୟ →' : 'Full Profile →'}
+      </a>
+    </div>
+
+    <div class="author-box-tags">
+      {AUTHOR.tags.map((tag) => (
+        <span class="author-box-tag">{tag}</span>
+      ))}
+    </div>
+
+    {lang !== 'or' && <p class="author-box-bio">{AUTHOR.shortBioEn}</p>}
+    {lang !== 'en' && <p class="author-box-bio odia">{AUTHOR.shortBioOr}</p>}
+
+    <div class="author-box-creds">
+      {AUTHOR.credentials.map((cred) => (
+        <span class="author-box-cred">
+          <strong>{cred.title}</strong> · {cred.place}
+        </span>
+      ))}
+    </div>
+  </div>
+</aside>
+
+<style>
+  .author-box {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 1.25rem;
+    align-items: start;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 18px;
+    padding: 1.35rem 1.45rem;
+    margin-top: 2.25rem;
+    box-shadow: var(--shadow-sm);
+  }
+  .author-box-role {
+    font-size: 0.72rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--accent-deep);
+    margin-bottom: 0.2rem;
+  }
+  .author-box-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.55rem;
+  }
+  .author-box-name {
+    margin: 0;
+    font-size: 1.25rem;
+    color: var(--ink-strong);
+  }
+  .author-box-link {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--primary);
+    text-decoration: none;
+  }
+  .author-box-link:hover {
+    text-decoration: underline;
+  }
+  .author-box-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-bottom: 0.65rem;
+  }
+  .author-box-tag {
+    font-size: 0.73rem;
+    font-weight: 700;
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    background: var(--primary-soft);
+    color: var(--primary);
+    border: 1px solid var(--border-strong);
+  }
+  .author-box-bio {
+    margin: 0 0 0.5rem;
+    font-size: 0.88rem;
+    color: var(--muted);
+  }
+  .author-box-creds {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 0.65rem;
+  }
+  .author-box-cred {
+    font-size: 0.76rem;
+    color: var(--muted);
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    padding: 0.26rem 0.62rem;
+    border-radius: 8px;
+  }
+  .author-box-cred strong {
+    color: var(--ink-strong);
+  }
+  @media (max-width: 600px) {
+    .author-box {
+      grid-template-columns: 1fr;
+      padding: 1.15rem;
+    }
+  }
+</style>

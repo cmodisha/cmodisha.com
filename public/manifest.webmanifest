@@ -1,0 +1,31 @@
+{
+  "name": "Common Man Odisha",
+  "short_name": "CM Odisha",
+  "description": "Independent bilingual (English & Odia) citizen awareness, societal essays, and emergency helpline portal for Odisha.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#0f4c5c",
+  "background_color": "#faf8f5",
+  "lang": "en-IN",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
