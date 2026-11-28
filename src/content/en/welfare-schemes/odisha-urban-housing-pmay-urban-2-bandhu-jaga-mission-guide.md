@@ -55,7 +55,7 @@ Odisha's **₹1,615 crore PMAY-(U) BANDHU** (*Beneficiary Assistance for Nurturi
 | **BLC *(Beneficiary-Led Construction)*** | **EWS (≤ ₹3L)** owning urban land (RoR / Sale Deed / JAGA LRC) · **30–45 sq. m** | **₹2.50 lakh** combined Central + State unit assistance **+ BANDHU Component II (₹685 crore)** additional labour compensation & timely-completion top-up incentives |
 | **AHP *(Affordable Housing in Partnership)*** | **EWS (≤ ₹3L)** families without urban land opting for ready flats | Built via public/private partnerships backed by **BANDHU Component I (₹675 crore VGF)** supporting **~30,000 AHP units** across Odisha ULBs |
 | **ARH *(Affordable Rental Housing)*** | Urban migrants, workers, students, working women & vulnerable groups | Rental & transit complexes delivering **~10,000 ARH / Transit Housing (TH) units** under **BANDHU Component I** |
-| **ISS *(Interest Subsidy Scheme)*** | **EWS / LIG / MIG (≤ ₹9L)** buying/building via bank home loan | **4% interest subsidy on first ₹8 lakh** of loans **up to ₹25 lakh** (property value **≤ ₹35 lakh**); **max ₹1.80 lakh** released in **5 annual instalments** |
+| **ISS *(Interest Subsidy Scheme)*** | **EWS / LIG / MIG (≤ ₹9L)** buying/building via bank home loan · **≤ 120 sq. m** | **4% interest subsidy on first ₹8 lakh** of loans **up to ₹25 lakh** (property value **≤ ₹35 lakh**, tenure **> 5 yrs**, up to 12 yrs); **max ₹1.80 lakh** released in **5 annual instalments** |
 
 </div>
 
@@ -135,6 +135,8 @@ Protect your family's urban home and land title from legal mistakes and broker f
     </ul>
   </div>
 </div>
+
+> **Anti-Scam Alert:** If any caller or broker claims *"Your AHP flat or JAGA LRC is approved—pay ₹5,000 processing fee via UPI or share your Aadhaar OTP,"* **hang up immediately.** Report financial/UPI fraud within the Golden Hour on **`1930`** and **[cybercrime.gov.in](https://cybercrime.gov.in/)**, and report corruption to your **Municipal Commissioner / ULB Executive Officer**, **OUHM (`1800-345-7650` / `0674-2536903`)**, or **Sanjog (`155335` / `1800 345 6770`)**.
 
 ## 7. Frequently Asked Questions (FAQ)
 
