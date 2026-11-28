@@ -3,7 +3,7 @@ import { glob } from 'astro/loaders';
 
 const articleSchema = z.object({
   title: z.string(),
-  summary: z.string().max(260),
+  summary: z.string().max(280),
   category: z.enum([
     'welfare-schemes',
     'cyber-safety',
