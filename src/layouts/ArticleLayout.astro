@@ -230,15 +230,20 @@ const jsonLd = {
   .article-shell {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 265px;
-    gap: 2.5rem;
+    gap: 2.25rem;
     padding-top: 2rem;
     padding-bottom: 3.5rem;
     align-items: start;
   }
   .article-main {
-    max-width: 72ch;
+    max-width: 76ch;
     width: 100%;
     min-width: 0;
+    background: var(--article-surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 2rem 2.15rem;
+    box-shadow: var(--shadow-sm);
   }
   .breadcrumbs {
     display: flex;
@@ -434,7 +439,7 @@ const jsonLd = {
     margin: 1.25rem 0 1.5rem;
     border-radius: 12px;
     border: 1px solid var(--border);
-    background: var(--surface);
+    background: var(--surface-solid);
   }
   .prose :global(table) {
     width: 100%;
@@ -442,7 +447,7 @@ const jsonLd = {
     font-size: 0.89rem;
     line-height: 1.52;
     margin: 1.25rem 0 1.5rem;
-    background: var(--surface);
+    background: var(--surface-solid);
     border: 1px solid var(--border);
     border-radius: 12px;
     overflow: hidden;
@@ -477,7 +482,7 @@ const jsonLd = {
     background: var(--bg-elevated);
   }
   .prose :global(.quick-facts-box) {
-    background: var(--surface);
+    background: var(--surface-solid);
     border: 1px solid var(--border-strong);
     border-top: 3px solid var(--primary);
     border-radius: 14px;
@@ -499,7 +504,7 @@ const jsonLd = {
     margin: 1rem 0 1.25rem;
   }
   .prose :global(.scope-card) {
-    background: var(--surface);
+    background: var(--surface-solid);
     border: 1px solid var(--border);
     border-radius: 14px;
     padding: 1.05rem 1.2rem;
@@ -613,6 +618,30 @@ const jsonLd = {
     }
     .toc-mobile {
       display: block;
+    }
+  }
+  @media (max-width: 720px) {
+    .article-shell {
+      padding-top: 1.25rem;
+      padding-bottom: 2.5rem;
+    }
+    .article-main {
+      padding: 1.35rem 1.1rem;
+      border-radius: 16px;
+    }
+  }
+  @media print {
+    .article-shell {
+      display: block;
+      padding: 0;
+    }
+    .article-main {
+      max-width: none;
+      background: transparent !important;
+      border: none !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      padding: 0 !important;
     }
   }
 </style>

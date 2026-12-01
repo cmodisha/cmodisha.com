@@ -166,10 +166,25 @@ Official Department or Portal Involved (if any):
 
 <style>
   .contrib-hero {
+    position: relative;
+    overflow: hidden;
     background: linear-gradient(135deg, #06212a 0%, #093240 55%, #071e28 100%);
     color: #f8fafc;
     padding: 3rem 0;
     border-bottom: 3px solid var(--accent);
+  }
+  .contrib-hero::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: var(--odisha-hero-motif);
+    background-size: 160px 160px;
+    background-repeat: repeat;
+    pointer-events: none;
+  }
+  .contrib-hero .container {
+    position: relative;
+    z-index: 1;
   }
   .contrib-kicker {
     font-size: 0.76rem;

@@ -49,7 +49,9 @@ const { lang = 'all', compact = false } = Astro.props;
     padding: 2rem 0 0;
   }
   .callout-box {
-    background: linear-gradient(135deg, var(--primary-soft), var(--accent-soft));
+    background:
+      linear-gradient(135deg, var(--primary-soft), var(--accent-soft)),
+      var(--surface-solid);
     border: 1px solid var(--border-strong);
     border-radius: 18px;
     padding: 1.5rem 1.75rem;

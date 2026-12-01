@@ -107,10 +107,25 @@ const categories = Array.from(new Set(orPosts.map((p) => p.data.category).filter
 
 <style>
   .archive-hero {
+    position: relative;
+    overflow: hidden;
     background: linear-gradient(135deg, #06212a 0%, #093240 55%, #071e28 100%);
     color: #f8fafc;
     padding: 3rem 0;
     border-bottom: 3px solid var(--accent);
+  }
+  .archive-hero::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: var(--odisha-hero-motif);
+    background-size: 160px 160px;
+    background-repeat: repeat;
+    pointer-events: none;
+  }
+  .archive-hero .container {
+    position: relative;
+    z-index: 1;
   }
   .archive-kicker {
     font-size: 0.76rem;

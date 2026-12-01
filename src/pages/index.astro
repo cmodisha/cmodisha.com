@@ -793,8 +793,22 @@ const jsonLd = {
     content: '';
     position: absolute;
     inset: 0;
-    background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
-    background-size: 26px 26px;
+    background-image: var(--odisha-hero-motif);
+    background-size: 160px 160px;
+    background-repeat: repeat;
+    pointer-events: none;
+  }
+  .hero::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 8px;
+    background-image: var(--odisha-kumbha-gold);
+    background-size: 48px 8px;
+    background-repeat: repeat-x;
+    opacity: 0.85;
     pointer-events: none;
   }
   .hero-inner {
