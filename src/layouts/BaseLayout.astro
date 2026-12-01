@@ -1,6 +1,9 @@
 ---
 import '../styles/global.css';
 import { AUTHOR, SITE } from '../config/site';
+import SocialLinks from '../components/SocialLinks.astro';
+import EmailSubscribeBox from '../components/EmailSubscribeBox.astro';
+import PushNotifyButton from '../components/PushNotifyButton.astro';
 
 interface Props {
   title: string;
@@ -8,11 +11,12 @@ interface Props {
   lang?: 'en' | 'or';
   canonicalPath?: string;
   ogType?: 'website' | 'article';
-  jsonLd?: Record<string, unknown>;
+  jsonLd?: Record<string, unknown> | Record<string, unknown>[];
   includePagefind?: boolean;
   showLangSwitcher?: boolean;
   initialBodyLang?: 'all' | 'en' | 'or';
   altHrefLang?: { lang: 'en' | 'or'; href: string };
+  noindex?: boolean;
 }
 
 const {
@@ -26,11 +30,14 @@ const {
   showLangSwitcher = false,
   initialBodyLang = 'all',
   altHrefLang,
+  noindex = false,
 } = Astro.props;
 
 const canonicalUrl = new URL(canonicalPath, SITE.url).toString();
 const ogLocale = lang === 'or' ? 'or_IN' : 'en_IN';
 const ogAltLocale = lang === 'or' ? 'en_IN' : 'or_IN';
+const jsonLdList = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
+const repoHref = lang === 'or' ? '/or/reader-repository/' : '/en/reader-repository/';
 ---
 
 <!doctype html>
@@ -41,6 +48,7 @@ const ogAltLocale = lang === 'or' ? 'en_IN' : 'or_IN';
     <title>{title}</title>
     <meta name="description" content={description} />
     <meta name="author" content={AUTHOR.name} />
+    <meta name="robots" content={noindex ? 'noindex, nofollow' : 'max-image-preview:large'} />
     <meta name="theme-color" content={SITE.themeColor} />
     <link rel="canonical" href={canonicalUrl} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -64,6 +72,7 @@ const ogAltLocale = lang === 'or' ? 'en_IN' : 'or_IN';
     <meta property="og:image" content={SITE.ogImage} />
     <meta property="og:image:width" content={String(SITE.ogImageWidth)} />
     <meta property="og:image:height" content={String(SITE.ogImageHeight)} />
+    <meta property="og:image:alt" content={title} />
     <meta property="og:locale" content={ogLocale} />
     <meta property="og:locale:alternate" content={ogAltLocale} />
 
@@ -72,9 +81,12 @@ const ogAltLocale = lang === 'or' ? 'en_IN' : 'or_IN';
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={SITE.ogImage} />
+    <meta name="twitter:image:alt" content={title} />
 
     <!-- Structured Data -->
-    {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
+    {jsonLdList.map((schema) => (
+      <script type="application/ld+json" set:html={JSON.stringify(schema)} />
+    ))}
 
     <!-- Early Theme Hydration (zero FOUC) -->
     <script is:inline>
@@ -153,6 +165,9 @@ const ogAltLocale = lang === 'or' ? 'en_IN' : 'or_IN';
           <nav class="nav-links" aria-label="Primary navigation">
             <a href="/en/">EN Archive</a>
             <a href="/or/" class="odia">ଓଡ଼ିଆ ଲେଖା</a>
+            <a href={repoHref} class={lang === 'or' ? 'odia' : ''}>
+              {lang === 'or' ? 'ପାଠକ ଭଣ୍ଡାର' : 'Reader Repository'}
+            </a>
             <a href="/#portals">Portals</a>
             <a href="/#golden-hour">1930 Tool</a>
             <a href="/#helplines">Helplines</a>
@@ -175,6 +190,8 @@ const ogAltLocale = lang === 'or' ? 'en_IN' : 'or_IN';
               </div>
             )}
 
+            <PushNotifyButton lang={lang} variant="header" />
+
             <button
               type="button"
               id="theme-toggle"
@@ -191,6 +208,9 @@ const ogAltLocale = lang === 'or' ? 'en_IN' : 'or_IN';
           <a href="/">Home</a>
           <a href="/en/">EN Archive</a>
           <a href="/or/" class="odia">ଓଡ଼ିଆ ଲେଖା</a>
+          <a href={repoHref} class={lang === 'or' ? 'odia' : ''}>
+            {lang === 'or' ? 'ପାଠକ ଭଣ୍ଡାର' : 'Reader Repository'}
+          </a>
           <a href="/#portals">Portals</a>
           <a href="/#golden-hour">1930 Tool</a>
           <a href="/#helplines">Helplines</a>
@@ -236,6 +256,8 @@ const ogAltLocale = lang === 'or' ? 'en_IN' : 'or_IN';
           <div class="footer-links">
             <a href="/en/">English Archive</a>
             <a href="/or/" class="odia">ଓଡ଼ିଆ ସଂଗ୍ରହ</a>
+            <a href="/en/reader-repository/">Reader Repository</a>
+            <a href="/or/reader-repository/" class="odia">ପାଠକ ଭଣ୍ଡାର (Reader Repository)</a>
             <a href="/contribute/">Share a Story</a>
             <a href={SITE.rssPath}>Subscribe via RSS</a>
             {SITE.newsletterUrl && (
@@ -244,10 +266,14 @@ const ogAltLocale = lang === 'or' ? 'en_IN' : 'or_IN';
               </a>
             )}
           </div>
+
+          <SocialLinks lang={initialBodyLang} variant="footer" />
+          <EmailSubscribeBox lang={initialBodyLang} variant="footer" />
         </div>
 
         <div class="footer-right">
           <a href="#top" class="back-to-top" id="back-to-top">↑ Back to Top</a>
+          <PushNotifyButton lang={initialBodyLang} variant="footer" />
           <div>© {new Date().getFullYear()} {AUTHOR.name}</div>
           <div class="odia" style="color:#94a3b8;font-size:0.8rem;">
             ଓଡ଼ିଶାର ସାଧାରଣ ନାଗରିକଙ୍କ ପାଇଁ ସମର୍ପିତ
@@ -379,9 +405,202 @@ const ogAltLocale = lang === 'or' ? 'en_IN' : 'or_IN';
         });
 
         /* 7. Offline PWA Service Worker Registration */
+        let swRegistrationPromise = null;
         if ('serviceWorker' in navigator) {
-          window.addEventListener('load', () => {
-            navigator.serviceWorker.register('/sw.js').catch(() => {});
+          swRegistrationPromise = navigator.serviceWorker.register('/sw.js').catch(() => null);
+        }
+
+        /* 8. Email Subscription Forms (POST /api/subscribe) */
+        document.querySelectorAll('[data-cmo-subscribe-form]').forEach((form) => {
+          form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const statusEl = form.querySelector('[data-sub-status]');
+            const submitBtn = form.querySelector('button[type="submit"]');
+            const emailInput = form.querySelector('input[name="email"]');
+            const langSelect = form.querySelector('select[name="lang"]');
+            const hpInput = form.querySelector('input[name="website"]');
+
+            const email = (emailInput?.value || '').trim();
+            const lang = langSelect?.value === 'or' ? 'or' : 'en';
+            const website = (hpInput?.value || '').trim();
+
+            if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+              if (statusEl) {
+                statusEl.textContent =
+                  lang === 'or'
+                    ? 'ଦୟାକରି ଏକ ସଠିକ୍ ଇମେଲ୍ ଠିକଣା ଦିଅନ୍ତୁ।'
+                    : 'Please enter a valid email address.';
+                statusEl.className = 'sub-status is-err';
+              }
+              return;
+            }
+
+            if (submitBtn) submitBtn.disabled = true;
+            if (statusEl) {
+              statusEl.textContent = lang === 'or' ? 'ପଞ୍ଜୀକରଣ ହେଉଛି...' : 'Subscribing...';
+              statusEl.className = 'sub-status';
+            }
+
+            try {
+              const res = await fetch('/api/subscribe', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email, lang, website }),
+              });
+              const data = await res.json().catch(() => ({}));
+              if (res.ok && data.ok) {
+                if (emailInput) emailInput.value = '';
+                if (statusEl) {
+                  statusEl.textContent = data.alreadySubscribed
+                    ? lang === 'or'
+                      ? '✓ ଆପଣ ପୂର୍ବରୁ ସବସ୍କ୍ରାଇବ୍ କରିସାରିଛନ୍ତି।'
+                      : '✓ You are already subscribed to Common Man Odisha.'
+                    : lang === 'or'
+                      ? '✓ ସବସ୍କ୍ରିପ୍ସନ୍ ସଫଳ ହେଲା! ଧନ୍ୟବାଦ।'
+                      : '✓ Subscribed! Thank you for joining Common Man Odisha.';
+                  statusEl.className = 'sub-status is-ok';
+                }
+              } else {
+                if (statusEl) {
+                  statusEl.textContent =
+                    data.error ||
+                    (lang === 'or'
+                      ? 'ସବସ୍କ୍ରିପ୍ସନ୍ ବିଫଳ ହେଲା। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।'
+                      : 'Could not subscribe right now. Please try again.');
+                  statusEl.className = 'sub-status is-err';
+                }
+              }
+            } catch (_) {
+              if (statusEl) {
+                statusEl.textContent =
+                  lang === 'or'
+                    ? 'ନେଟୱାର୍କ ତ୍ରୁଟି। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।'
+                    : 'Network error. Please try again.';
+                statusEl.className = 'sub-status is-err';
+              }
+            } finally {
+              if (submitBtn) submitBtn.disabled = false;
+            }
+          });
+        });
+
+        /* 9. Browser Web Push Notifications (Permission requested ONLY on click) */
+        const pushButtons = Array.from(document.querySelectorAll('[data-cmo-push-btn]'));
+        const pushSupported =
+          'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+
+        const urlBase64ToUint8Array = (base64String) => {
+          const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+          const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+          const raw = window.atob(base64);
+          const output = new Uint8Array(raw.length);
+          for (let i = 0; i < raw.length; i++) output[i] = raw.charCodeAt(i);
+          return output;
+        };
+
+        const syncPushButtons = (subscribed) => {
+          pushButtons.forEach((btn) => {
+            const isOr = btn.getAttribute('data-lang') === 'or';
+            btn.classList.toggle('is-subscribed', subscribed);
+            btn.setAttribute('aria-pressed', String(subscribed));
+            const icon = btn.querySelector('.push-icon');
+            if (icon) icon.textContent = subscribed ? '🔔' : '🔕';
+            const lbl = btn.querySelector('[data-push-label]');
+            if (lbl) {
+              lbl.textContent = subscribed
+                ? isOr
+                  ? 'ବିଜ୍ଞପ୍ତି ଚାଲୁ ଅଛି (ବନ୍ଦ କରନ୍ତୁ)'
+                  : 'Notifications Enabled (Disable)'
+                : isOr
+                  ? 'ବିଜ୍ଞପ୍ତି ଚାଲୁ କରନ୍ତୁ'
+                  : 'Enable Notifications';
+            }
+            btn.title = subscribed
+              ? isOr
+                ? 'ବିଜ୍ଞପ୍ତି ଚାଲୁ ଅଛି — ବନ୍ଦ କରିବାକୁ କ୍ଲିକ୍ କରନ୍ତୁ'
+                : 'Notifications active — click to disable'
+              : isOr
+                ? 'ବିଜ୍ଞପ୍ତି ଚାଲୁ କରନ୍ତୁ'
+                : 'Enable Notifications';
+          });
+        };
+
+        if (!pushSupported) {
+          pushButtons.forEach((btn) => {
+            btn.style.display = 'none';
+          });
+        } else if (pushButtons.length > 0) {
+          // Silently reflect current subscription status without prompting
+          if (Notification.permission === 'granted') {
+            navigator.serviceWorker.ready
+              .then((reg) => reg.pushManager.getSubscription())
+              .then((sub) => syncPushButtons(Boolean(sub)))
+              .catch(() => {});
+          }
+
+          pushButtons.forEach((btn) => {
+            btn.addEventListener('click', async () => {
+              const vapidKey = btn.getAttribute('data-vapid-key') || '';
+              const lang =
+                document.documentElement.lang === 'or' || btn.getAttribute('data-lang') === 'or'
+                  ? 'or'
+                  : 'en';
+              if (!vapidKey) return;
+
+              pushButtons.forEach((b) => (b.disabled = true));
+              try {
+                if (swRegistrationPromise) await swRegistrationPromise;
+                const reg = await navigator.serviceWorker.ready;
+                const existing = await reg.pushManager.getSubscription();
+
+                if (existing) {
+                  await fetch('/api/push/unsubscribe', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ endpoint: existing.endpoint }),
+                  }).catch(() => {});
+                  await existing.unsubscribe();
+                  syncPushButtons(false);
+                  return;
+                }
+
+                const perm = await Notification.requestPermission();
+                if (perm !== 'granted') {
+                  alert(
+                    lang === 'or'
+                      ? 'ବ୍ରାଉଜର୍ ବିଜ୍ଞପ୍ତି ଅନୁମତି ବ୍ଲକ୍ ଅଛି। ବ୍ରାଉଜର୍ ସେଟିଂସ୍‌ରୁ ଅନୁମତି ଦିଅନ୍ତୁ।'
+                      : 'Notification permission was not granted. You can enable it in your browser settings.'
+                  );
+                  return;
+                }
+
+                const sub = await reg.pushManager.subscribe({
+                  userVisibleOnly: true,
+                  applicationServerKey: urlBase64ToUint8Array(vapidKey),
+                });
+                const subJson = sub.toJSON();
+                const res = await fetch('/api/push/subscribe', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    endpoint: sub.endpoint,
+                    keys: subJson.keys,
+                    lang,
+                  }),
+                });
+                if (res.ok) {
+                  syncPushButtons(true);
+                }
+              } catch (_) {
+                alert(
+                  lang === 'or'
+                    ? 'ବିଜ୍ଞପ୍ତି ଚାଲୁ କରିବାରେ ତ୍ରୁଟି ହେଲା। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।'
+                    : 'Could not enable notifications right now. Please try again.'
+                );
+              } finally {
+                pushButtons.forEach((b) => (b.disabled = false));
+              }
+            });
           });
         }
       });

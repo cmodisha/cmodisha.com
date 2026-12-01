@@ -1,0 +1,199 @@
+---
+interface Props {
+  lang?: 'en' | 'or' | 'all';
+  variant?: 'footer' | 'article';
+}
+
+const { lang = 'all', variant = 'article' } = Astro.props;
+const defaultLang = lang === 'or' ? 'or' : 'en';
+---
+
+<section
+  class={`subscribe-box subscribe-box-${variant} no-print`}
+  aria-label={lang === 'or' ? 'ଇମେଲ୍ ଅପଡେଟ୍ ସବସ୍କ୍ରାଇବ୍ କରନ୍ତୁ' : 'Email Updates Subscription'}
+  data-pagefind-ignore
+>
+  <div class="sub-head">
+    <span class="sub-kicker">
+      ✉️ {lang === 'or' ? 'ଇମେଲ୍ ଅପଡେଟ୍' : lang === 'en' ? 'Free Email Updates' : 'Email Updates · ଇମେଲ୍ ଅପଡେଟ୍'}
+    </span>
+    {lang !== 'or' && (
+      <h3 class="sub-title serif only-en">
+        Get New Odisha Citizen Guides &amp; Essays by Email
+      </h3>
+    )}
+    {lang !== 'en' && (
+      <h3 class="sub-title odia only-or">
+        ଓଡ଼ିଶାର ନୂଆ ନାଗରିକ ମାର୍ଗଦର୍ଶିକା ଓ ଆଲେଖ୍ୟ ଇମେଲ୍‌ରେ ପାଆନ୍ତୁ
+      </h3>
+    )}
+    {lang !== 'or' && (
+      <p class="sub-desc only-en">
+        Zero spam. Unsubscribe anytime in one click. Choose English or Odia updates.
+      </p>
+    )}
+    {lang !== 'en' && (
+      <p class="sub-desc odia only-or">
+        କୌଣସି ସ୍ପାମ୍ ନାହିଁ। ଯେକୌଣସି ସମୟରେ ଏକ କ୍ଲିକ୍‌ରେ ଅନସବସ୍କ୍ରାଇବ୍ କରନ୍ତୁ।
+      </p>
+    )}
+  </div>
+
+  <form class="sub-form" data-cmo-subscribe-form data-default-lang={defaultLang} novalidate>
+    <!-- Honeypot anti-spam field -->
+    <div class="sub-hp" aria-hidden="true">
+      <label>
+        Leave this field empty
+        <input type="text" name="website" tabindex="-1" autocomplete="off" />
+      </label>
+    </div>
+
+    <div class="sub-controls">
+      <input
+        type="email"
+        name="email"
+        required
+        autocomplete="email"
+        class="sub-input"
+        placeholder={lang === 'or' ? 'ଆପଣଙ୍କ ଇମେଲ୍ ଠିକଣା...' : 'Enter your email address...'}
+        aria-label={lang === 'or' ? 'ଇମେଲ୍ ଠିକଣା' : 'Email address'}
+      />
+
+      <select
+        name="lang"
+        class="sub-select"
+        aria-label={lang === 'or' ? 'ଭାଷା ବାଛନ୍ତୁ' : 'Preferred language'}
+      >
+        <option value="en" selected={defaultLang === 'en'}>English</option>
+        <option value="or" selected={defaultLang === 'or'}>ଓଡ଼ିଆ (Odia)</option>
+      </select>
+
+      <button type="submit" class="btn btn-accent sub-submit">
+        <span class={lang === 'or' ? 'odia' : ''}>
+          {lang === 'or' ? 'ସବସ୍କ୍ରାଇବ୍' : 'Subscribe'}
+        </span>
+      </button>
+    </div>
+
+    <p class="sub-status" data-sub-status role="status" aria-live="polite"></p>
+  </form>
+</section>
+
+<style>
+  .subscribe-box-article {
+    margin-top: 1.75rem;
+    padding: 1.35rem 1.45rem;
+    border-radius: 16px;
+    background:
+      linear-gradient(135deg, var(--primary-soft), var(--accent-soft)),
+      var(--surface-solid);
+    border: 1px solid var(--border-strong);
+    box-shadow: var(--shadow-sm);
+  }
+  .subscribe-box-footer {
+    margin-top: 1.25rem;
+    padding: 1.05rem 1.15rem;
+    border-radius: 14px;
+    background: rgba(12, 28, 42, 0.72);
+    border: 1px solid rgba(94, 234, 212, 0.22);
+    max-width: 640px;
+  }
+  .sub-kicker {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--accent-deep);
+    margin-bottom: 0.25rem;
+  }
+  .subscribe-box-footer .sub-kicker {
+    color: #fbbf24;
+  }
+  .sub-title {
+    margin: 0 0 0.25rem;
+    font-size: 1.08rem;
+    color: var(--ink-strong);
+    line-height: 1.3;
+  }
+  .subscribe-box-footer .sub-title {
+    color: #f8fafc;
+    font-size: 0.98rem;
+  }
+  .sub-desc {
+    margin: 0 0 0.8rem;
+    font-size: 0.84rem;
+    color: var(--muted);
+  }
+  .subscribe-box-footer .sub-desc {
+    color: #94a3b8;
+    font-size: 0.8rem;
+  }
+  .sub-hp {
+    position: absolute;
+    left: -9999px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .sub-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .sub-input,
+  .sub-select {
+    font-family: inherit;
+    font-size: 0.86rem;
+    padding: 0.56rem 0.82rem;
+    border-radius: 10px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface-solid);
+    color: var(--ink-strong);
+  }
+  .sub-input {
+    flex: 1 1 210px;
+    min-width: 0;
+  }
+  .sub-select {
+    flex: 0 0 auto;
+    font-weight: 600;
+  }
+  .subscribe-box-footer .sub-input,
+  .subscribe-box-footer .sub-select {
+    background: #0a1926;
+    border-color: rgba(148, 163, 184, 0.35);
+    color: #f8fafc;
+  }
+  .subscribe-box-footer .sub-input::placeholder {
+    color: #94a3b8;
+  }
+  .sub-submit {
+    flex: 0 0 auto;
+    padding: 0.56rem 1.05rem;
+  }
+  .sub-status {
+    margin: 0.5rem 0 0;
+    font-size: 0.82rem;
+    font-weight: 700;
+    min-height: 1.15em;
+    color: var(--muted);
+  }
+  .sub-status.is-ok {
+    color: var(--success);
+  }
+  .subscribe-box-footer .sub-status.is-ok {
+    color: #34d399;
+  }
+  .sub-status.is-err {
+    color: var(--danger);
+  }
+  .subscribe-box-footer .sub-status.is-err {
+    color: #fca5a5;
+  }
+  @media print {
+    .subscribe-box {
+      display: none !important;
+    }
+  }
+</style>

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cmodisha-v5';
+const CACHE_NAME = 'cmodisha-v6';
 const PRECACHE_URLS = [
   '/',
   '/404.html',
@@ -35,6 +35,11 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+
+  // Never cache API or Admin routes
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/admin')) {
+    return;
+  }
 
   // 1. Network-first with cache fallback for HTML navigations
   if (
@@ -77,4 +82,61 @@ self.addEventListener('fetch', (event) => {
       })
     );
   }
+});
+
+// 3. Web Push Notification Receiver
+self.addEventListener('push', (event) => {
+  let payload = {
+    title: 'Common Man Odisha',
+    body: 'New citizen guide or Odisha update is now live on cmodisha.com.',
+    url: '/',
+    icon: '/icons/icon-192.png',
+    badge: '/icons/icon-192.png',
+  };
+
+  if (event.data) {
+    try {
+      const parsed = event.data.json();
+      payload = {
+        title: parsed.title || payload.title,
+        body: parsed.body || parsed.message || payload.body,
+        url: parsed.url || payload.url,
+        icon: parsed.icon || payload.icon,
+        badge: parsed.badge || payload.badge,
+      };
+    } catch (_) {
+      const text = event.data.text();
+      if (text) payload.body = text;
+    }
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: payload.icon,
+      badge: payload.badge,
+      data: { url: payload.url },
+    })
+  );
+});
+
+// 4. Open or Focus Target URL on Notification Click
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || '/';
+  const resolvedUrl = new URL(targetUrl, self.location.origin).href;
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if (client.url === resolvedUrl && 'focus' in client) {
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(resolvedUrl);
+      }
+      return undefined;
+    })
+  );
 });

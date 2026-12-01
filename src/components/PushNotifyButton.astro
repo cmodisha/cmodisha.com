@@ -1,0 +1,86 @@
+---
+import { SITE } from '../config/site';
+
+interface Props {
+  lang?: 'en' | 'or' | 'all';
+  variant?: 'header' | 'footer';
+}
+
+const { lang = 'all', variant = 'header' } = Astro.props;
+const labelEn = 'Enable Notifications';
+const labelOr = 'ବିଜ୍ଞପ୍ତି ଚାଲୁ କରନ୍ତୁ';
+---
+
+<button
+  type="button"
+  class={`push-btn push-btn-${variant} no-print`}
+  data-cmo-push-btn
+  data-vapid-key={SITE.vapidPublicKey}
+  data-lang={lang === 'or' ? 'or' : 'en'}
+  aria-label={lang === 'or' ? labelOr : labelEn}
+  title={lang === 'or' ? labelOr : `${labelEn} / ${labelOr}`}
+>
+  <span class="push-icon" aria-hidden="true">🔔</span>
+  {variant === 'footer' && (
+    <span class={`push-label ${lang === 'or' ? 'odia' : ''}`} data-push-label>
+      {lang === 'or' ? labelOr : lang === 'en' ? labelEn : `${labelEn} / ${labelOr}`}
+    </span>
+  )}
+</button>
+
+<style>
+  .push-btn-header {
+    width: 36px;
+    height: 36px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface-solid);
+    color: var(--ink);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    font-size: 0.94rem;
+    transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+  }
+  .push-btn-header:hover {
+    border-color: var(--primary);
+    transform: scale(1.05);
+  }
+  .push-btn-header.is-subscribed {
+    border-color: var(--success);
+    background: var(--success-soft);
+  }
+  .push-btn-footer {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.42rem;
+    padding: 0.44rem 0.9rem;
+    border-radius: 999px;
+    border: 1px solid rgba(251, 191, 36, 0.4);
+    background: rgba(251, 191, 36, 0.12);
+    color: #fde68a;
+    font-size: 0.8rem;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.15s ease, border-color 0.15s ease;
+  }
+  .push-btn-footer:hover {
+    background: rgba(251, 191, 36, 0.22);
+    transform: translateY(-1px);
+  }
+  .push-btn-footer.is-subscribed {
+    border-color: rgba(52, 211, 153, 0.5);
+    background: rgba(16, 185, 129, 0.18);
+    color: #a7f3d0;
+  }
+  .push-btn[disabled] {
+    opacity: 0.6;
+    cursor: wait;
+  }
+  @media print {
+    .push-btn {
+      display: none !important;
+    }
+  }
+</style>

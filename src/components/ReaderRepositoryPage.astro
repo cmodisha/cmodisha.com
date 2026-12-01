@@ -1,0 +1,904 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { READER_CATEGORIES, SITE } from '../config/site';
+
+interface Props {
+  lang: 'en' | 'or';
+}
+
+const { lang } = Astro.props;
+const isOr = lang === 'or';
+const canonicalPath = isOr ? '/or/reader-repository/' : '/en/reader-repository/';
+const altPath = isOr ? '/en/reader-repository/' : '/or/reader-repository/';
+const altHref = new URL(altPath, SITE.url).toString();
+
+const pageTitle = isOr
+  ? `ପାଠକ ଭଣ୍ଡାର (Reader Repository) | ${SITE.name} (${SITE.domain})`
+  : `Reader Repository — Verified Community Resources | ${SITE.name} (${SITE.domain})`;
+
+const pageDesc = isOr
+  ? 'ଓଡ଼ିଶାର ପାଠକମାନଙ୍କ ଦ୍ୱାରା ପ୍ରସ୍ତାବିତ ଓ ଯାଞ୍ଚିତ ସରକାରୀ ଯୋଜନା, ଛାତ୍ରବୃତ୍ତି, ପରୀକ୍ଷା (BSE, CHSE, OPSC, OSSC, OSSSC, UGC-NET), କୃଷି, ନାଗରିକ ସେବା ଓ ସାହିତ୍ୟ ସମ୍ବଳ ଭଣ୍ଡାର।'
+  : 'Community-contributed, moderator-verified directory of Odisha public resources across government schemes, scholarships & exams (BSE, CHSE, OPSC, OSSC, OSSSC, UGC-NET), agriculture, citizen services, culture, and study materials.';
+---
+
+<BaseLayout
+  title={pageTitle}
+  description={pageDesc}
+  lang={lang}
+  canonicalPath={canonicalPath}
+  initialBodyLang={lang}
+  altHrefLang={{ lang: isOr ? 'en' : 'or', href: altHref }}
+>
+  <main id="main-content" class={isOr ? 'odia' : ''} data-repo-root data-lang={lang}>
+    <!-- Hero -->
+    <section class="repo-hero">
+      <div class="container">
+        <div class="repo-hero-top">
+          <div>
+            <span class="repo-kicker">
+              {isOr ? '📚 ପାଠକ ସହଭାଗିତା · Common Man Odisha' : '📚 Community Knowledge Hub · Common Man Odisha'}
+            </span>
+            <h1 class={isOr ? 'odia' : 'serif'}>
+              {isOr ? 'ପାଠକ ଭଣ୍ଡାର (Reader Repository)' : 'Reader Repository'}
+            </h1>
+            <p class="repo-lead">
+              {isOr
+                ? 'ଓଡ଼ିଶାର ପାଠକ, ଛାତ୍ରଛାତ୍ରୀ, ଚାଷୀ ଓ ନାଗରିକମାନଙ୍କ ଦ୍ୱାରା ସେୟାର କରାଯାଇଥିବା ଏବଂ ଆଡମିନ୍ ଦ୍ୱାରା ଯାଞ୍ଚିତ ଉପଯୋଗୀ ଲିଙ୍କ୍, ଫର୍ମ, ବୃତ୍ତି ଓ ଅଧ୍ୟୟନ ସମ୍ବଳର ମୁକ୍ତ ଭଣ୍ଡାର।'
+                : 'A moderated, bilingual directory of useful Odisha public resources shared by readers—covering welfare schemes, exams & scholarships, agriculture, citizen forms, heritage, and study guides.'}
+            </p>
+          </div>
+          <div class="repo-hero-actions">
+            <a href={altPath} class="btn btn-ghost repo-lang-switch">
+              {isOr ? 'View in English →' : 'ଓଡ଼ିଆରେ ଦେଖନ୍ତୁ (ପାଠକ ଭଣ୍ଡାର) →'}
+            </a>
+            <a href="#share-resource" class="btn btn-accent">
+              {isOr ? '+ ସମ୍ବଳ ସେୟାର କରନ୍ତୁ' : '+ Share a Resource'}
+            </a>
+            <a href="#request-topic" class="btn btn-primary">
+              {isOr ? '💬 ବିଷୟ ଅନୁରୋଧ କରନ୍ତୁ' : '💬 Request a Topic'}
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 1. Searchable, Filterable Approved Resources Directory -->
+    <section class="section" id="directory">
+      <div class="container">
+        <div class="sec-head">
+          <div>
+            <span class="sec-kicker">
+              {isOr ? 'ଯାଞ୍ଚିତ ସମ୍ବଳ ତାଲିକା' : 'Verified Directory'}
+            </span>
+            <h2 class={isOr ? 'odia' : 'serif'}>
+              {isOr ? 'ଅନୁମୋଦିତ ପାଠକ ସମ୍ବଳ ଖୋଜନ୍ତୁ' : 'Browse Approved Reader Resources'}
+            </h2>
+            <p>
+              {isOr
+                ? 'ପ୍ରତ୍ୟେକ ଲିଙ୍କ୍ ପ୍ରକାଶିତ ହେବା ପୂର୍ବରୁ ସୁରକ୍ଷା ଓ ସଠିକତା ପାଇଁ ଯାଞ୍ଚ କରାଯାଏ।'
+                : 'Every link is reviewed by the editor before appearing here so citizens stay safe from fake portals.'}
+            </p>
+          </div>
+        </div>
+
+        <div class="repo-toolbar card">
+          <div class="repo-search-wrap">
+            <label for="repo-search-input" class="sr-only">
+              {isOr ? 'ସମ୍ବଳ ଖୋଜନ୍ତୁ' : 'Search resources'}
+            </label>
+            <input
+              type="search"
+              id="repo-search-input"
+              class="repo-input"
+              placeholder={isOr
+                ? 'ଶୀର୍ଷକ, ବିବରଣୀ କିମ୍ବା ପରୀକ୍ଷା (OPSC, ବୃତ୍ତି, ଭୂଲେଖ...) ଖୋଜନ୍ତୁ...'
+                : 'Search by title, keyword, exam (BSE, OPSC, UGC-NET), scheme...'}
+            />
+          </div>
+
+          <div class="repo-lang-filter">
+            <label for="repo-lang-select" class="sr-only">
+              {isOr ? 'ଭାଷା ଫିଲ୍ଟର୍' : 'Language filter'}
+            </label>
+            <select id="repo-lang-select" class="repo-select">
+              <option value="all">{isOr ? 'ସମସ୍ତ ଭାଷା (EN + OR)' : 'All Languages (EN + OR)'}</option>
+              <option value="en">English</option>
+              <option value="or">ଓଡ଼ିଆ (Odia)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="filter-bar" role="group" aria-label={isOr ? 'ବର୍ଗ ଫିଲ୍ଟର୍' : 'Category filter'} id="repo-category-pills">
+          <button type="button" class="filter-pill active" data-cat="all">
+            {isOr ? 'ସମସ୍ତ ବର୍ଗ' : 'All Categories'}
+          </button>
+          {READER_CATEGORIES.map((cat) => (
+            <button type="button" class="filter-pill" data-cat={cat.id}>
+              {isOr ? cat.or : cat.en}
+            </button>
+          ))}
+        </div>
+
+        <div id="repo-directory-status" class="repo-status" role="status" aria-live="polite">
+          {isOr ? 'ସମ୍ବଳ ଲୋଡ୍ ହେଉଛି...' : 'Loading verified resources...'}
+        </div>
+
+        <div id="repo-directory-grid" class="grid-3"></div>
+      </div>
+    </section>
+
+    <!-- 2. Recently Fulfilled Reader Requests -->
+    <section class="section section-alt" id="fulfilled-requests">
+      <div class="container">
+        <div class="sec-head">
+          <div>
+            <span class="sec-kicker">
+              {isOr ? 'ସମାଧାନ ହୋଇଥିବା ଅନୁରୋଧ' : 'Community Impact'}
+            </span>
+            <h2 class={isOr ? 'odia' : 'serif'}>
+              {isOr ? 'ନିକଟରେ ପୂରଣ ହୋଇଥିବା ପାଠକ ଅନୁରୋଧ' : 'Recently Fulfilled Reader Requests'}
+            </h2>
+            <p>
+              {isOr
+                ? 'ପାଠକମାନଙ୍କ ଦ୍ୱାରା ଅନୁରୋଧ କରାଯାଇଥିବା ବିଷୟଗୁଡ଼ିକ ଯାହା ଉପରେ ନୂଆ ମାର୍ଗଦର୍ଶିକା କିମ୍ବା ସରକାରୀ ଲିଙ୍କ୍ ଯୋଡ଼ାଯାଇଛି।'
+                : 'Topics and resources requested by readers that have been answered with verified links or guides.'}
+            </p>
+          </div>
+        </div>
+
+        <div id="repo-fulfilled-status" class="repo-status">
+          {isOr ? 'ତଥ୍ୟ ଲୋଡ୍ ହେଉଛି...' : 'Loading recently fulfilled requests...'}
+        </div>
+        <div id="repo-fulfilled-list" class="grid-2"></div>
+      </div>
+    </section>
+
+    <!-- 3. Submit Resource + Request Topic Forms -->
+    <section class="section" id="contribute-forms">
+      <div class="container">
+        <div class="grid-2">
+          <!-- Share a Resource Form -->
+          <div class="card repo-form-card" id="share-resource">
+            <span class="sec-kicker">
+              {isOr ? 'ସମ୍ବଳ ଯୋଗଦାନ' : 'Contribute a Link'}
+            </span>
+            <h2 class={isOr ? 'odia' : 'serif'} style="margin:0 0 0.45rem;font-size:1.35rem;color:var(--ink-strong);">
+              {isOr ? 'ଏକ ଉପଯୋଗୀ ସମ୍ବଳ ସେୟାର କରନ୍ତୁ' : 'Share a Resource'}
+            </h2>
+            <p class="form-note">
+              {isOr
+                ? 'କେବଳ ସୁରକ୍ଷିତ https:// ଲିଙ୍କ୍ ପଠାନ୍ତୁ। ପ୍ରତ୍ୟେକ ପ୍ରସ୍ତାବ ଆଡମିନ୍ ଅନୁମୋଦନ ପରେ ହିଁ ପ୍ରକାଶିତ ହେବ।'
+                : 'Submit an official or helpful https:// resource link. All submissions are saved as pending until reviewed and approved by the administrator.'}
+            </p>
+
+            <form id="repo-submit-form" class="repo-form" novalidate>
+              <div class="hp-field" aria-hidden="true">
+                <label>Website <input type="text" name="website" tabindex="-1" autocomplete="off" /></label>
+              </div>
+
+              <label class="field">
+                <span>{isOr ? 'ସମ୍ବଳର ଶୀର୍ଷକ *' : 'Resource Title *'}</span>
+                <input
+                  type="text"
+                  name="title"
+                  required
+                  minlength="3"
+                  maxlength="180"
+                  placeholder={isOr ? 'ଉଦା: ଓଡ଼ିଶା ରାଜ୍ୟ ଛାତ୍ରବୃତ୍ତି ପୋର୍ଟାଲ୍' : 'e.g., Odisha State Scholarship Portal (OSSP)'}
+                />
+              </label>
+
+              <label class="field">
+                <span>{isOr ? 'ସୁରକ୍ଷିତ ଲିଙ୍କ୍ (https://) *' : 'Resource URL (https://) *'}</span>
+                <input
+                  type="url"
+                  name="url"
+                  required
+                  placeholder="https://..."
+                />
+              </label>
+
+              <div class="field-row">
+                <label class="field">
+                  <span>{isOr ? 'ବର୍ଗ *' : 'Category *'}</span>
+                  <select name="category" required>
+                    {READER_CATEGORIES.map((cat) => (
+                      <option value={cat.id}>{isOr ? cat.or : cat.en}</option>
+                    ))}
+                  </select>
+                </label>
+
+                <label class="field">
+                  <span>{isOr ? 'ଭାଷା *' : 'Language *'}</span>
+                  <select name="lang" required>
+                    <option value="en" selected={!isOr}>English</option>
+                    <option value="or" selected={isOr}>ଓଡ଼ିଆ (Odia)</option>
+                    <option value="both">{isOr ? 'ଉଭୟ (EN & OR)' : 'Both (EN & OR)'}</option>
+                  </select>
+                </label>
+              </div>
+
+              <label class="field">
+                <span>{isOr ? 'ସଂକ୍ଷିପ୍ତ ବିବରଣୀ (କାହିଁକି ଉପଯୋଗୀ?) *' : 'Brief Description (How does it help?) *'}</span>
+                <textarea
+                  name="description"
+                  rows="3"
+                  required
+                  minlength="10"
+                  maxlength="800"
+                  placeholder={isOr
+                    ? 'ଏହି ଲିଙ୍କ୍ କିମ୍ବା ସମ୍ବଳ କାହା ପାଇଁ ଏବଂ କିପରି ଉପଯୋଗୀ ଲେଖନ୍ତୁ...'
+                    : 'Briefly describe who this helps and what citizens/students can do there...'}
+                ></textarea>
+              </label>
+
+              <label class="field">
+                <span>{isOr ? 'ଆପଣଙ୍କ ନାମ (ଇଚ୍ଛାଧୀନ)' : 'Your Name (Optional)'}</span>
+                <input
+                  type="text"
+                  name="contributor_name"
+                  maxlength="80"
+                  placeholder={isOr ? 'ଉଦା: ସୁରେଶ ମହାନ୍ତି (କଟକ)' : 'e.g., Suresh Mohanty (Cuttack)'}
+                />
+              </label>
+
+              <button type="submit" class="btn btn-accent">
+                {isOr ? 'ଯାଞ୍ଚ ପାଇଁ ପଠାନ୍ତୁ →' : 'Submit Resource for Review →'}
+              </button>
+              <p class="form-feedback" id="repo-submit-feedback" role="status" aria-live="polite"></p>
+            </form>
+          </div>
+
+          <!-- Request a Topic / Resource Form -->
+          <div class="card repo-form-card" id="request-topic">
+            <span class="sec-kicker">
+              {isOr ? 'ବିଷୟ ଅନୁରୋଧ' : 'Ask the Community'}
+            </span>
+            <h2 class={isOr ? 'odia' : 'serif'} style="margin:0 0 0.45rem;font-size:1.35rem;color:var(--ink-strong);">
+              {isOr ? 'ଏକ ବିଷୟ କିମ୍ବା ସମ୍ବଳ ଅନୁରୋଧ କରନ୍ତୁ' : 'Request a Topic / Resource'}
+            </h2>
+            <p class="form-note">
+              {isOr
+                ? 'କୌଣସି ଯୋଜନା, ପରୀକ୍ଷା, ଫର୍ମ କିମ୍ବା ନାଗରିକ ସେବା ଉପରେ ସ୍ପଷ୍ଟ ଗାଇଡ୍ କିମ୍ବା ସରକାରୀ ଲିଙ୍କ୍ ଦରକାର କି? ଏଠାରେ ଲେଖନ୍ତୁ।'
+                : 'Need a verified official link, scholarship checklist, or step-by-step guide on a specific Odisha topic? Request it here.'}
+            </p>
+
+            <form id="repo-request-form" class="repo-form" novalidate>
+              <div class="hp-field" aria-hidden="true">
+                <label>Website <input type="text" name="website" tabindex="-1" autocomplete="off" /></label>
+              </div>
+
+              <label class="field">
+                <span>{isOr ? 'ଆବଶ୍ୟକ ବିଷୟ / ସମ୍ବଳ *' : 'Topic or Resource Needed *'}</span>
+                <input
+                  type="text"
+                  name="topic"
+                  required
+                  minlength="4"
+                  maxlength="180"
+                  placeholder={isOr
+                    ? 'ଉଦା: OPSC OAS ସିଲାବସ୍ ଓ ଅଧ୍ୟୟନ ସୂଚୀ'
+                    : 'e.g., OSSC CGL / UGC-NET Odia study resources or ration card transfer steps'}
+                />
+              </label>
+
+              <div class="field-row">
+                <label class="field">
+                  <span>{isOr ? 'ବର୍ଗ *' : 'Category *'}</span>
+                  <select name="category" required>
+                    {READER_CATEGORIES.map((cat) => (
+                      <option value={cat.id}>{isOr ? cat.or : cat.en}</option>
+                    ))}
+                  </select>
+                </label>
+
+                <label class="field">
+                  <span>{isOr ? 'ପସନ୍ଦର ଭାଷା *' : 'Preferred Language *'}</span>
+                  <select name="lang" required>
+                    <option value="en" selected={!isOr}>English</option>
+                    <option value="or" selected={isOr}>ଓଡ଼ିଆ (Odia)</option>
+                    <option value="both">{isOr ? 'ଉଭୟ (EN & OR)' : 'Both (EN & OR)'}</option>
+                  </select>
+                </label>
+              </div>
+
+              <label class="field">
+                <span>{isOr ? 'ଅଧିକ ବିବରଣୀ (ଇଚ୍ଛାଧୀନ — ବ୍ୟକ୍ତିଗତ OTP/ଆଧାର ଲେଖନ୍ତୁ ନାହିଁ)' : 'Additional Details (Optional — do not include Aadhaar/OTP)'}</span>
+                <textarea
+                  name="details"
+                  rows="4"
+                  maxlength="800"
+                  placeholder={isOr
+                    ? 'ଆପଣ କେଉଁ ନିର୍ଦ୍ଦିଷ୍ଟ ତଥ୍ୟ କିମ୍ବା ସମସ୍ୟାର ସମାଧାନ ଖୋଜୁଛନ୍ତି ଲେଖନ୍ତୁ...'
+                    : 'Describe what specific steps, forms, or links would help most...'}
+                ></textarea>
+              </label>
+
+              <label class="field">
+                <span>{isOr ? 'ଆପଣଙ୍କ ନାମ (ଇଚ୍ଛାଧୀନ)' : 'Your Name (Optional)'}</span>
+                <input
+                  type="text"
+                  name="requester_name"
+                  maxlength="80"
+                  placeholder={isOr ? 'ଉଦା: ପ୍ରିୟଙ୍କା ଦାସ (ପୁରୀ)' : 'e.g., Priyanka Das (Puri)'}
+                />
+              </label>
+
+              <button type="submit" class="btn btn-primary">
+                {isOr ? 'ଅନୁରୋଧ ପଠାନ୍ତୁ →' : 'Submit Request →'}
+              </button>
+              <p class="form-feedback" id="repo-request-feedback" role="status" aria-live="polite"></p>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script is:inline define:vars={{ categories: READER_CATEGORIES, isOr }}>
+    document.addEventListener('DOMContentLoaded', () => {
+      const catMap = {};
+      categories.forEach((c) => {
+        catMap[c.id] = isOr ? c.or : c.en;
+      });
+
+      const gridEl = document.getElementById('repo-directory-grid');
+      const dirStatusEl = document.getElementById('repo-directory-status');
+      const searchInput = document.getElementById('repo-search-input');
+      const langSelect = document.getElementById('repo-lang-select');
+      const pillButtons = Array.from(document.querySelectorAll('#repo-category-pills [data-cat]'));
+      const fulfilledListEl = document.getElementById('repo-fulfilled-list');
+      const fulfilledStatusEl = document.getElementById('repo-fulfilled-status');
+
+      let activeCategory = 'all';
+      let allResources = [];
+
+      const formatLangBadge = (l) => {
+        if (l === 'or') return 'ଓଡ଼ିଆ';
+        if (l === 'both') return 'EN + ଓଡ଼ିଆ';
+        return 'English';
+      };
+
+      const renderResources = () => {
+        if (!gridEl || !dirStatusEl) return;
+        const q = (searchInput?.value || '').trim().toLowerCase();
+        const langFilter = langSelect?.value || 'all';
+
+        const filtered = allResources.filter((item) => {
+          if (activeCategory !== 'all' && item.category !== activeCategory) return false;
+          if (langFilter !== 'all' && item.lang !== langFilter && item.lang !== 'both') return false;
+          if (q) {
+            const hay = `${item.title} ${item.description} ${item.contributor_name} ${catMap[item.category] || ''}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        gridEl.innerHTML = '';
+        if (filtered.length === 0) {
+          dirStatusEl.textContent =
+            allResources.length === 0
+              ? isOr
+                ? 'ଏପର୍ଯ୍ୟନ୍ତ କୌଣସି ଅନୁମୋଦିତ ସମ୍ବଳ ଯୋଡ଼ାଯାଇନାହିଁ। ପ୍ରଥମ ସମ୍ବଳ ସେୟାର କରନ୍ତୁ!'
+                : 'No approved reader resources yet. Be the first to share a verified Odisha resource below!'
+              : isOr
+                ? 'ଆପଣଙ୍କ ଖୋଜା ସହିତ ମେଳ ଖାଉଥିବା କୌଣସି ସମ୍ବଳ ମିଳିଲା ନାହିଁ।'
+                : 'No resources matched your search or filter.';
+          return;
+        }
+
+        dirStatusEl.textContent = isOr
+          ? `${filtered.length}ଟି ଯାଞ୍ଚିତ ସମ୍ବଳ ଦେଖାଯାଉଛି`
+          : `Showing ${filtered.length} verified resource${filtered.length === 1 ? '' : 's'}`;
+
+        filtered.forEach((item) => {
+          const card = document.createElement('article');
+          card.className = 'card repo-card';
+
+          const meta = document.createElement('div');
+          meta.className = 'repo-card-meta';
+
+          const catBadge = document.createElement('span');
+          catBadge.className = 'repo-badge';
+          catBadge.textContent = catMap[item.category] || item.category;
+
+          const langBadge = document.createElement('span');
+          langBadge.className = 'repo-lang-badge';
+          langBadge.textContent = formatLangBadge(item.lang);
+
+          meta.appendChild(catBadge);
+          meta.appendChild(langBadge);
+
+          const h3 = document.createElement('h3');
+          h3.className = 'repo-card-title';
+          h3.textContent = item.title;
+
+          const desc = document.createElement('p');
+          desc.className = 'repo-card-desc';
+          desc.textContent = item.description;
+
+          const foot = document.createElement('div');
+          foot.className = 'repo-card-foot';
+
+          const by = document.createElement('span');
+          by.className = 'repo-card-by';
+          by.textContent = (isOr ? 'ଯୋଗଦାନ: ' : 'Shared by: ') + (item.contributor_name || 'Reader');
+
+          const link = document.createElement('a');
+          link.className = 'btn btn-primary repo-visit-btn';
+          link.href = item.url;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.textContent = isOr ? 'ଖୋଲନ୍ତୁ ↗' : 'Visit Resource ↗';
+
+          foot.appendChild(by);
+          foot.appendChild(link);
+
+          card.appendChild(meta);
+          card.appendChild(h3);
+          card.appendChild(desc);
+          card.appendChild(foot);
+          gridEl.appendChild(card);
+        });
+      };
+
+      const loadResources = async () => {
+        try {
+          const res = await fetch('/api/reader/resources?status=approved');
+          const data = await res.json();
+          if (res.ok && data.ok) {
+            allResources = Array.isArray(data.resources) ? data.resources : [];
+            renderResources();
+          } else if (dirStatusEl) {
+            dirStatusEl.textContent = isOr
+              ? 'ସମ୍ବଳ ଲୋଡ୍ କରିବାରେ ତ୍ରୁଟି ହେଲା।'
+              : 'Unable to load resources right now.';
+          }
+        } catch (_) {
+          if (dirStatusEl) {
+            dirStatusEl.textContent = isOr
+              ? 'ନେଟୱାର୍କ ତ୍ରୁଟି। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।'
+              : 'Network error loading resources.';
+          }
+        }
+      };
+
+      const loadFulfilledRequests = async () => {
+        if (!fulfilledListEl || !fulfilledStatusEl) return;
+        try {
+          const res = await fetch('/api/reader/requests');
+          const data = await res.json();
+          const items = res.ok && data.ok && Array.isArray(data.requests) ? data.requests : [];
+          fulfilledListEl.innerHTML = '';
+
+          if (items.length === 0) {
+            fulfilledStatusEl.textContent = isOr
+              ? 'ନିକଟରେ ପୂରଣ ହୋଇଥିବା ଅନୁରୋଧ ଏଠାରେ ଦେଖାଯିବ। ତଳେ ଏକ ନୂଆ ବିଷୟ ଅନୁରୋଧ କରନ୍ତୁ।'
+              : 'Fulfilled reader requests with direct solution links will appear here. Request a topic below!';
+            return;
+          }
+
+          fulfilledStatusEl.textContent = '';
+          items.forEach((req) => {
+            const card = document.createElement('article');
+            card.className = 'card fulfilled-card';
+
+            const badge = document.createElement('span');
+            badge.className = 'fulfilled-badge';
+            badge.textContent = isOr ? '✓ ପୂରଣ ହୋଇଛି' : '✓ Fulfilled';
+
+            const h3 = document.createElement('h3');
+            h3.className = 'repo-card-title';
+            h3.textContent = req.topic;
+
+            card.appendChild(badge);
+            card.appendChild(h3);
+
+            if (req.details) {
+              const p = document.createElement('p');
+              p.className = 'repo-card-desc';
+              p.textContent = req.details;
+              card.appendChild(p);
+            }
+
+            const foot = document.createElement('div');
+            foot.className = 'repo-card-foot';
+
+            const meta = document.createElement('span');
+            meta.className = 'repo-card-by';
+            meta.textContent =
+              (catMap[req.category] || req.category) +
+              (req.requester_name ? ` · ${req.requester_name}` : '');
+            foot.appendChild(meta);
+
+            if (req.resolution_url) {
+              const a = document.createElement('a');
+              a.className = 'btn btn-accent repo-visit-btn';
+              a.href = req.resolution_url;
+              if (req.resolution_url.startsWith('http')) {
+                a.target = '_blank';
+                a.rel = 'noopener noreferrer';
+              }
+              a.textContent = isOr ? 'ସମାଧାନ ଦେଖନ୍ତୁ →' : 'View Resource / Guide →';
+              foot.appendChild(a);
+            }
+
+            card.appendChild(foot);
+            fulfilledListEl.appendChild(card);
+          });
+        } catch (_) {
+          fulfilledStatusEl.textContent = '';
+        }
+      };
+
+      pillButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeCategory = btn.getAttribute('data-cat') || 'all';
+          pillButtons.forEach((b) => b.classList.toggle('active', b === btn));
+          renderResources();
+        });
+      });
+
+      searchInput?.addEventListener('input', renderResources);
+      langSelect?.addEventListener('change', renderResources);
+
+      // Submit Resource Form
+      const submitForm = document.getElementById('repo-submit-form');
+      const submitFeedback = document.getElementById('repo-submit-feedback');
+      submitForm?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const fd = new FormData(submitForm);
+        const payload = {
+          title: String(fd.get('title') || '').trim(),
+          url: String(fd.get('url') || '').trim(),
+          category: String(fd.get('category') || ''),
+          lang: String(fd.get('lang') || 'en'),
+          description: String(fd.get('description') || '').trim(),
+          contributor_name: String(fd.get('contributor_name') || '').trim(),
+          website: String(fd.get('website') || '').trim(),
+        };
+
+        if (!payload.url.startsWith('https://')) {
+          if (submitFeedback) {
+            submitFeedback.textContent = isOr
+              ? 'ଦୟାକରି https:// ରୁ ଆରମ୍ଭ ହେଉଥିବା ଏକ ସଠିକ୍ ଲିଙ୍କ୍ ଦିଅନ୍ତୁ।'
+              : 'Please enter a valid URL starting with https://';
+            submitFeedback.className = 'form-feedback is-err';
+          }
+          return;
+        }
+
+        const btn = submitForm.querySelector('button[type="submit"]');
+        if (btn) btn.disabled = true;
+        if (submitFeedback) {
+          submitFeedback.textContent = isOr ? 'ପଠାଯାଉଛି...' : 'Submitting...';
+          submitFeedback.className = 'form-feedback';
+        }
+
+        try {
+          const res = await fetch('/api/reader/submit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data.ok) {
+            submitForm.reset();
+            if (submitFeedback) {
+              submitFeedback.textContent = isOr
+                ? '✓ ଧନ୍ୟବାଦ! ଆପଣଙ୍କ ସମ୍ବଳ ଯାଞ୍ଚ ପାଇଁ ସୁରକ୍ଷିତ ଭାବେ ଦାଖଲ ହେଲା। ଆଡମିନ୍ ଅନୁମୋଦନ ପରେ ଏହା ତାଲିକାରେ ଦେଖାଯିବ।'
+                : '✓ Thank you! Your resource has been submitted and is pending admin review before publishing.';
+              submitFeedback.className = 'form-feedback is-ok';
+            }
+          } else if (submitFeedback) {
+            submitFeedback.textContent =
+              data.error ||
+              (isOr ? 'ଦାଖଲ ବିଫଳ ହେଲା। ସମସ୍ତ ତଥ୍ୟ ଯାଞ୍ଚ କରନ୍ତୁ।' : 'Submission failed. Please check all fields.');
+            submitFeedback.className = 'form-feedback is-err';
+          }
+        } catch (_) {
+          if (submitFeedback) {
+            submitFeedback.textContent = isOr
+              ? 'ନେଟୱାର୍କ ତ୍ରୁଟି। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।'
+              : 'Network error. Please try again.';
+            submitFeedback.className = 'form-feedback is-err';
+          }
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      });
+
+      // Request Topic Form
+      const reqForm = document.getElementById('repo-request-form');
+      const reqFeedback = document.getElementById('repo-request-feedback');
+      reqForm?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const fd = new FormData(reqForm);
+        const payload = {
+          topic: String(fd.get('topic') || '').trim(),
+          category: String(fd.get('category') || ''),
+          lang: String(fd.get('lang') || 'en'),
+          details: String(fd.get('details') || '').trim(),
+          requester_name: String(fd.get('requester_name') || '').trim(),
+          website: String(fd.get('website') || '').trim(),
+        };
+
+        const btn = reqForm.querySelector('button[type="submit"]');
+        if (btn) btn.disabled = true;
+        if (reqFeedback) {
+          reqFeedback.textContent = isOr ? 'ଅନୁରୋଧ ପଠାଯାଉଛି...' : 'Sending request...';
+          reqFeedback.className = 'form-feedback';
+        }
+
+        try {
+          const res = await fetch('/api/reader/request', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data.ok) {
+            reqForm.reset();
+            if (reqFeedback) {
+              reqFeedback.textContent = isOr
+                ? '✓ ଆପଣଙ୍କ ଅନୁରୋଧ ଗ୍ରହଣ କରାଗଲା! ସମାଧାନ ହେବା ପରେ ଏହା ଉପରେ ତାଲିକାରେ ପ୍ରକାଶିତ ହେବ।'
+                : '✓ Request received! Once fulfilled, the link or guide will appear in the Recently Fulfilled section above.';
+              reqFeedback.className = 'form-feedback is-ok';
+            }
+          } else if (reqFeedback) {
+            reqFeedback.textContent =
+              data.error ||
+              (isOr ? 'ଅନୁରୋଧ ପଠାଇବା ବିଫଳ ହେଲା।' : 'Could not submit request. Please check your input.');
+            reqFeedback.className = 'form-feedback is-err';
+          }
+        } catch (_) {
+          if (reqFeedback) {
+            reqFeedback.textContent = isOr
+              ? 'ନେଟୱାର୍କ ତ୍ରୁଟି। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।'
+              : 'Network error. Please try again.';
+            reqFeedback.className = 'form-feedback is-err';
+          }
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      });
+
+      loadResources();
+      loadFulfilledRequests();
+    });
+  </script>
+</BaseLayout>
+
+<style>
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    border: 0;
+  }
+  .repo-hero {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(135deg, #06212a 0%, #093240 55%, #071e28 100%);
+    color: #f8fafc;
+    padding: 2.9rem 0;
+    border-bottom: 3px solid var(--accent);
+  }
+  .repo-hero::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: var(--odisha-hero-motif);
+    background-size: 160px 160px;
+    background-repeat: repeat;
+    pointer-events: none;
+  }
+  .repo-hero .container {
+    position: relative;
+    z-index: 1;
+  }
+  .repo-hero-top {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+  .repo-kicker {
+    display: inline-block;
+    font-size: 0.76rem;
+    font-weight: 800;
+    color: #99f6e4;
+    margin-bottom: 0.45rem;
+  }
+  .repo-hero h1 {
+    margin: 0 0 0.55rem;
+    font-size: clamp(1.75rem, 3.6vw, 2.55rem);
+    line-height: 1.2;
+  }
+  .repo-lead {
+    margin: 0;
+    color: #cbd5e1;
+    max-width: 68ch;
+    font-size: 0.98rem;
+  }
+  .repo-hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+  .repo-lang-switch {
+    background: rgba(255, 255, 255, 0.1);
+    color: #f8fafc;
+    border-color: rgba(148, 163, 184, 0.35);
+  }
+  .repo-lang-switch:hover {
+    border-color: #5eead4;
+    background: rgba(94, 234, 212, 0.16);
+  }
+
+  .repo-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    padding: 0.95rem 1.05rem;
+    margin-bottom: 1.1rem;
+  }
+  .repo-search-wrap {
+    flex: 1 1 280px;
+  }
+  .repo-lang-filter {
+    flex: 0 0 auto;
+  }
+  .repo-input,
+  .repo-select {
+    width: 100%;
+    font-family: inherit;
+    font-size: 0.9rem;
+    padding: 0.6rem 0.85rem;
+    border-radius: 10px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface-solid);
+    color: var(--ink-strong);
+  }
+  .repo-status {
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 1rem;
+  }
+
+  :global(.repo-card),
+  :global(.fulfilled-card) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+  }
+  :global(.repo-card-meta) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    align-items: center;
+  }
+  :global(.repo-badge) {
+    font-size: 0.71rem;
+    font-weight: 800;
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    background: var(--primary-soft);
+    color: var(--primary);
+  }
+  :global(.repo-lang-badge) {
+    font-size: 0.71rem;
+    font-weight: 700;
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent-deep);
+  }
+  :global(.fulfilled-badge) {
+    align-self: flex-start;
+    font-size: 0.72rem;
+    font-weight: 800;
+    padding: 0.2rem 0.65rem;
+    border-radius: 999px;
+    background: var(--success-soft);
+    color: var(--success);
+  }
+  :global(.repo-card-title) {
+    margin: 0;
+    font-size: 1.05rem;
+    line-height: 1.35;
+    color: var(--ink-strong);
+  }
+  :global(.repo-card-desc) {
+    margin: 0;
+    font-size: 0.89rem;
+    color: var(--muted);
+    flex-grow: 1;
+  }
+  :global(.repo-card-foot) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    padding-top: 0.6rem;
+    border-top: 1px solid var(--border);
+    margin-top: auto;
+  }
+  :global(.repo-card-by) {
+    font-size: 0.78rem;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  :global(.repo-visit-btn) {
+    padding: 0.44rem 0.82rem;
+    font-size: 0.8rem;
+  }
+
+  .repo-form-card {
+    scroll-margin-top: 90px;
+  }
+  .form-note {
+    margin: 0 0 1.05rem;
+    font-size: 0.87rem;
+    color: var(--muted);
+  }
+  .repo-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+  }
+  .hp-field {
+    position: absolute;
+    left: -9999px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    font-size: 0.83rem;
+    font-weight: 700;
+    color: var(--ink-strong);
+  }
+  .field input,
+  .field select,
+  .field textarea {
+    font-family: inherit;
+    font-size: 0.9rem;
+    font-weight: 500;
+    padding: 0.58rem 0.8rem;
+    border-radius: 10px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface-solid);
+    color: var(--ink-strong);
+  }
+  .field-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+  .form-feedback {
+    margin: 0;
+    font-size: 0.84rem;
+    font-weight: 700;
+    min-height: 1.2em;
+  }
+  .form-feedback.is-ok {
+    color: var(--success);
+  }
+  .form-feedback.is-err {
+    color: var(--danger);
+  }
+  @media (max-width: 600px) {
+    .field-row {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

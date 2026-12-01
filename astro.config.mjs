@@ -6,6 +6,7 @@ export default defineConfig({
   output: 'static',
   integrations: [
     sitemap({
+      filter: (page) => !page.includes('/admin'),
       i18n: {
         defaultLocale: 'en',
         locales: {

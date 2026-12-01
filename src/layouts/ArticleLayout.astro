@@ -5,8 +5,10 @@ import KeyTakeaways from '../components/KeyTakeaways.astro';
 import ShareBar from '../components/ShareBar.astro';
 import AuthorBox from '../components/AuthorBox.astro';
 import ContributeCallout from '../components/ContributeCallout.astro';
+import SocialLinks from '../components/SocialLinks.astro';
+import EmailSubscribeBox from '../components/EmailSubscribeBox.astro';
 import { AUTHOR, SITE } from '../config/site';
-import { formatCategory, formatPostDate } from '../lib/content';
+import { formatCategory, formatPostDate, type FaqEntry } from '../lib/content';
 
 interface Props {
   title: string;
@@ -20,6 +22,7 @@ interface Props {
   helpline?: { label: string; number: string; officialUrl?: string };
   headings?: MarkdownHeading[];
   readingMinutes?: number;
+  faqs?: FaqEntry[];
 }
 
 const {
@@ -34,6 +37,7 @@ const {
   helpline,
   headings = [],
   readingMinutes = 2,
+  faqs = [],
 } = Astro.props;
 
 const altLang: 'en' | 'or' = lang === 'en' ? 'or' : 'en';
@@ -45,7 +49,7 @@ const tocHeadings = headings.filter((h) => h.depth === 2 || h.depth === 3);
 const categoryLabel = formatCategory(category, lang);
 const formattedDate = formatPostDate(updatedDate, lang);
 
-const jsonLd = {
+const articleJsonLd: Record<string, unknown> = {
   '@context': 'https://schema.org',
   '@type': 'Article',
   headline: title,
@@ -69,6 +73,23 @@ const jsonLd = {
     '@id': canonicalUrl,
   },
 };
+
+const jsonLdList: Record<string, unknown>[] = [articleJsonLd];
+if (faqs.length > 0) {
+  jsonLdList.push({
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    inLanguage: lang === 'or' ? 'or-IN' : 'en-IN',
+    mainEntity: faqs.map((faq) => ({
+      '@type': 'Question',
+      name: faq.question,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: faq.answer,
+      },
+    })),
+  });
+}
 ---
 
 <BaseLayout
@@ -77,10 +98,15 @@ const jsonLd = {
   lang={lang}
   canonicalPath={Astro.url.pathname}
   ogType="article"
-  jsonLd={jsonLd}
+  jsonLd={jsonLdList}
   initialBodyLang={lang}
   altHrefLang={hasTranslation && altUrl ? { lang: altLang, href: altUrl } : undefined}
 >
+  <Fragment slot="head">
+    <meta property="article:published_time" content={updatedDate.toISOString()} />
+    <meta property="article:modified_time" content={updatedDate.toISOString()} />
+    <meta property="article:section" content={categoryLabel} />
+  </Fragment>
   <div class="container article-shell">
     <main id="main-content" class="article-main" data-pagefind-body>
       <!-- Breadcrumbs -->
@@ -161,6 +187,8 @@ const jsonLd = {
       </article>
 
       <AuthorBox lang={lang} />
+      <EmailSubscribeBox lang={lang} variant="article" />
+      <SocialLinks lang={lang} variant="article" />
       <ContributeCallout lang={lang} compact={true} />
     </main>
 

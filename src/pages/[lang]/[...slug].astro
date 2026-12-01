@@ -1,7 +1,7 @@
 ---
 import { getCollection, render } from 'astro:content';
 import ArticleLayout from '../../layouts/ArticleLayout.astro';
-import { getPostSlug, getReadingMinutes } from '../../lib/content';
+import { extractArticleFaqs, getPostSlug, getReadingMinutes } from '../../lib/content';
 
 export async function getStaticPaths() {
   const enPosts = await getCollection('en');
@@ -39,6 +39,7 @@ export async function getStaticPaths() {
 const { entry, hasTranslation } = Astro.props;
 const { Content, headings } = await render(entry);
 const readingMinutes = getReadingMinutes(entry);
+const faqs = extractArticleFaqs(entry);
 ---
 
 <ArticleLayout
@@ -53,6 +54,7 @@ const readingMinutes = getReadingMinutes(entry);
   helpline={entry.data.helpline}
   headings={headings}
   readingMinutes={readingMinutes}
+  faqs={faqs}
 >
   <Content />
 </ArticleLayout>

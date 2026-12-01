@@ -1,0 +1,159 @@
+---
+import { socialChannels } from '../config/site';
+
+interface Props {
+  lang?: 'en' | 'or' | 'all';
+  variant?: 'footer' | 'article';
+}
+
+const { lang = 'all', variant = 'footer' } = Astro.props;
+
+interface ChannelMeta {
+  key: keyof typeof socialChannels;
+  labelEn: string;
+  labelOr: string;
+  icon: string;
+  cls: string;
+}
+
+const CHANNELS: ChannelMeta[] = [
+  {
+    key: 'whatsappChannel',
+    labelEn: 'WhatsApp Channel',
+    labelOr: 'WhatsApp ଚ୍ୟାନେଲ୍',
+    icon: '💬',
+    cls: 'soc-wa',
+  },
+  {
+    key: 'telegram',
+    labelEn: 'Telegram',
+    labelOr: 'Telegram',
+    icon: '✈️',
+    cls: 'soc-tg',
+  },
+  {
+    key: 'youtube',
+    labelEn: 'YouTube',
+    labelOr: 'YouTube',
+    icon: '▶️',
+    cls: 'soc-yt',
+  },
+  {
+    key: 'facebook',
+    labelEn: 'Facebook',
+    labelOr: 'Facebook',
+    icon: '📘',
+    cls: 'soc-fb',
+  },
+  {
+    key: 'instagram',
+    labelEn: 'Instagram',
+    labelOr: 'Instagram',
+    icon: '📷',
+    cls: 'soc-ig',
+  },
+  {
+    key: 'x',
+    labelEn: 'X (Twitter)',
+    labelOr: 'X (Twitter)',
+    icon: '𝕏',
+    cls: 'soc-x',
+  },
+];
+
+const activeChannels = CHANNELS.map((ch) => ({
+  ...ch,
+  href: (socialChannels[ch.key] || '').trim(),
+})).filter((ch) => ch.href.length > 0);
+---
+
+{activeChannels.length > 0 && (
+  <div
+    class={`social-links social-links-${variant} no-print`}
+    aria-label={lang === 'or' ? 'ସୋସିଆଲ୍ ଚ୍ୟାନେଲ୍' : 'Official social channels'}
+    data-pagefind-ignore
+  >
+    <span class={`social-links-heading ${lang === 'or' ? 'odia' : ''}`}>
+      {lang === 'or'
+        ? 'ଆମ ସହ ଯୋଡ଼ି ହୁଅନ୍ତୁ:'
+        : lang === 'en'
+          ? 'Follow Common Man Odisha:'
+          : 'Follow / ଯୋଡ଼ି ହୁଅନ୍ତୁ:'}
+    </span>
+    <div class="social-links-row">
+      {activeChannels.map((ch) => (
+        <a
+          href={ch.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          class={`social-pill ${ch.cls}`}
+          aria-label={lang === 'or' ? ch.labelOr : ch.labelEn}
+        >
+          <span aria-hidden="true">{ch.icon}</span>
+          <span class={lang === 'or' ? 'odia' : ''}>
+            {lang === 'or' ? ch.labelOr : ch.labelEn}
+          </span>
+        </a>
+      ))}
+    </div>
+  </div>
+)}
+
+<style>
+  .social-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.55rem 0.75rem;
+  }
+  .social-links-footer {
+    margin-top: 1rem;
+  }
+  .social-links-article {
+    margin-top: 1.5rem;
+    padding: 0.95rem 1.15rem;
+    border-radius: 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+  .social-links-heading {
+    font-size: 0.8rem;
+    font-weight: 800;
+    color: var(--muted);
+  }
+  .social-links-footer .social-links-heading {
+    color: #94a3b8;
+  }
+  .social-links-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+  .social-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.36rem 0.75rem;
+    border-radius: 999px;
+    font-size: 0.79rem;
+    font-weight: 700;
+    text-decoration: none;
+    border: 1px solid var(--border);
+    background: var(--surface-solid);
+    color: var(--ink-strong);
+    transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+  }
+  .social-links-footer .social-pill {
+    background: rgba(15, 34, 48, 0.85);
+    border-color: rgba(148, 163, 184, 0.28);
+    color: #e2e8f0;
+  }
+  .social-pill:hover {
+    transform: translateY(-1px);
+    border-color: var(--primary);
+  }
+  .social-links-footer .social-pill:hover {
+    border-color: #5eead4;
+    color: #ffffff;
+  }
+</style>

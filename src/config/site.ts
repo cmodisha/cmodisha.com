@@ -55,10 +55,74 @@ export const SITE = {
   contributeCtaEn: 'Submit via Email / Form',
   contributeCtaOr: 'ଇମେଲ୍ / ଫର୍ମ ମାଧ୍ୟମରେ ପଠାନ୍ତୁ',
   /**
-   * Optional newsletter link. Leave empty string to show the RSS-first slot cleanly.
+   * Optional newsletter link. Leave empty string to show the built-in Email Subscribe & RSS slots cleanly.
    */
   newsletterUrl: '',
+  /**
+   * Public Web Push VAPID key (safe for frontend browser PushManager subscription).
+   * Private VAPID key is stored strictly in Cloudflare Worker Secrets (VAPID_PRIVATE_KEY).
+   */
+  vapidPublicKey:
+    'BNvWSerb3MWs_RYwOG67Mc3MZxqVP13Bvphg-mOEK-5Ha2nI8W32jmsrZmJjbRiReAIfyjfBGfVWBiQPlmw6dmw',
 } as const;
+
+/**
+ * Centralized official social & broadcast channels for Common Man Odisha.
+ * Leave any URL as an empty string ("") to keep that channel hidden until ready.
+ */
+export const socialChannels = {
+  /** Official WhatsApp Channel invite link, e.g. "https://whatsapp.com/channel/..." */
+  whatsappChannel: '',
+  /** Official Telegram channel/group URL, e.g. "https://t.me/..." */
+  telegram: '',
+  /** Official YouTube channel URL, e.g. "https://www.youtube.com/@..." */
+  youtube: '',
+  /** Official Facebook Page URL, e.g. "https://www.facebook.com/..." */
+  facebook: '',
+  /** Official Instagram profile URL, e.g. "https://www.instagram.com/..." */
+  instagram: '',
+  /** Official X (Twitter) profile URL, e.g. "https://x.com/..." */
+  x: '',
+} as const;
+
+export interface ReaderCategory {
+  id: string;
+  en: string;
+  or: string;
+}
+
+export const READER_CATEGORIES: ReaderCategory[] = [
+  {
+    id: 'schemes-welfare',
+    en: 'Government Schemes & Welfare',
+    or: 'ସରକାରୀ ଯୋଜନା ଓ କଲ୍ୟାଣ',
+  },
+  {
+    id: 'students-exams',
+    en: 'Students / Scholarships & Exams (BSE, CHSE, OPSC, OSSC, OSSSC, UGC-NET)',
+    or: 'ଛାତ୍ରଛାତ୍ରୀ, ବୃତ୍ତି ଓ ପରୀକ୍ଷା (BSE, CHSE, OPSC, OSSC, OSSSC, UGC-NET)',
+  },
+  {
+    id: 'agriculture-livelihoods',
+    en: 'Agriculture & Livelihoods',
+    or: 'କୃଷି ଓ ଜୀବିକା',
+  },
+  {
+    id: 'forms-citizen-services',
+    en: 'Forms & Citizen Services',
+    or: 'ଫର୍ମ ଓ ନାଗରିକ ସେବା',
+  },
+  {
+    id: 'culture-heritage',
+    en: 'Odisha Culture & Heritage',
+    or: 'ଓଡ଼ିଶା ସଂସ୍କୃତି ଓ ଐତିହ୍ୟ',
+  },
+  {
+    id: 'literature-study',
+    en: 'Literature & General Study',
+    or: 'ସାହିତ୍ୟ ଓ ସାଧାରଣ ଅଧ୍ୟୟନ',
+  },
+];
 
 export const AUTHOR = {
   name: 'Mr. Ramesh Biswal',

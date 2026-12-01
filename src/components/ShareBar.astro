@@ -7,12 +7,25 @@ interface Props {
 }
 
 const { title, url, lang, position = 'bottom' } = Astro.props;
+
+const encodedUrl = encodeURIComponent(url);
+const encodedTitle = encodeURIComponent(title);
 const waHref = `https://wa.me/?text=${encodeURIComponent(`${title}\n${url}`)}`;
+const fbHref = `https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`;
+const xHref = `https://twitter.com/intent/tweet?text=${encodedTitle}&url=${encodedUrl}`;
+const tgHref = `https://t.me/share/url?url=${encodedUrl}&text=${encodedTitle}`;
+const liHref = `https://www.linkedin.com/sharing/share-offsite/?url=${encodedUrl}`;
+const mailHref = `mailto:?subject=${encodedTitle}&body=${encodeURIComponent(`${title}\n\n${url}`)}`;
 ---
 
-<div class={`share-bar share-bar-${position} no-print`} data-pagefind-ignore>
-  <span class="share-label">
-    {lang === 'or' ? 'ସେୟାର କରନ୍ତୁ:' : 'Share this guide:'}
+<div
+  class={`share-bar share-bar-${position} no-print`}
+  role="region"
+  aria-label={lang === 'or' ? 'ଆଲେଖ୍ୟ ସେୟାର କରନ୍ତୁ' : 'Share this article'}
+  data-pagefind-ignore
+>
+  <span class={`share-label ${lang === 'or' ? 'odia' : ''}`}>
+    {lang === 'or' ? 'ସେୟାର କରନ୍ତୁ:' : 'Share:'}
   </span>
 
   <div class="share-buttons">
@@ -23,16 +36,73 @@ const waHref = `https://wa.me/?text=${encodeURIComponent(`${title}\n${url}`)}`;
       class="share-btn share-wa"
       aria-label={lang === 'or' ? 'WhatsApp ରେ ସେୟାର କରନ୍ତୁ' : 'Share on WhatsApp'}
     >
-      💬 {lang === 'or' ? 'WhatsApp' : 'WhatsApp'}
+      <span aria-hidden="true">💬</span>
+      <span>WhatsApp</span>
+    </a>
+
+    <a
+      href={fbHref}
+      target="_blank"
+      rel="noopener noreferrer"
+      class="share-btn share-fb"
+      aria-label={lang === 'or' ? 'Facebook ରେ ସେୟାର କରନ୍ତୁ' : 'Share on Facebook'}
+    >
+      <span aria-hidden="true">f</span>
+      <span>Facebook</span>
+    </a>
+
+    <a
+      href={xHref}
+      target="_blank"
+      rel="noopener noreferrer"
+      class="share-btn share-x"
+      aria-label={lang === 'or' ? 'X ରେ ସେୟାର କରନ୍ତୁ' : 'Share on X'}
+    >
+      <span aria-hidden="true">𝕏</span>
+      <span>X</span>
+    </a>
+
+    <a
+      href={tgHref}
+      target="_blank"
+      rel="noopener noreferrer"
+      class="share-btn share-tg"
+      aria-label={lang === 'or' ? 'Telegram ରେ ସେୟାର କରନ୍ତୁ' : 'Share on Telegram'}
+    >
+      <span aria-hidden="true">✈️</span>
+      <span>Telegram</span>
+    </a>
+
+    <a
+      href={liHref}
+      target="_blank"
+      rel="noopener noreferrer"
+      class="share-btn share-li"
+      aria-label={lang === 'or' ? 'LinkedIn ରେ ସେୟାର କରନ୍ତୁ' : 'Share on LinkedIn'}
+    >
+      <span aria-hidden="true">in</span>
+      <span>LinkedIn</span>
+    </a>
+
+    <a
+      href={mailHref}
+      class="share-btn share-mail"
+      aria-label={lang === 'or' ? 'ଇମେଲ୍ ମାଧ୍ୟମରେ ସେୟାର କରନ୍ତୁ' : 'Share via Email'}
+    >
+      <span aria-hidden="true">✉️</span>
+      <span class={lang === 'or' ? 'odia' : ''}>{lang === 'or' ? 'ଇମେଲ୍' : 'Email'}</span>
     </a>
 
     <button
       type="button"
       class="share-btn share-copy"
       data-share-copy={url}
-      data-copied-label={lang === 'or' ? 'ଲିଙ୍କ୍ କପି ହେଲା!' : 'Link Copied!'}
+      data-copied-label={lang === 'or' ? 'କପି ହେଲା!' : 'Copied!'}
     >
-      🔗 {lang === 'or' ? 'ଲିଙ୍କ୍ କପି କରନ୍ତୁ' : 'Copy Link'}
+      <span aria-hidden="true">🔗</span>
+      <span class={lang === 'or' ? 'odia' : ''}>
+        {lang === 'or' ? 'ଲିଙ୍କ୍ କପି' : 'Copy Link'}
+      </span>
     </button>
 
     <button
@@ -42,11 +112,20 @@ const waHref = `https://wa.me/?text=${encodeURIComponent(`${title}\n${url}`)}`;
       data-share-native-url={url}
       hidden
     >
-      📤 {lang === 'or' ? 'ସେୟାର' : 'Share'}
+      <span aria-hidden="true">📤</span>
+      <span class={lang === 'or' ? 'odia' : ''}>{lang === 'or' ? 'ସେୟାର' : 'Share'}</span>
     </button>
 
-    <button type="button" class="share-btn share-print" onclick="window.print()">
-      🖨️ {lang === 'or' ? 'ପ୍ରିଣ୍ଟ / PDF' : 'Print / PDF'}
+    <button
+      type="button"
+      class="share-btn share-print"
+      onclick="window.print()"
+      aria-label={lang === 'or' ? 'ପ୍ରିଣ୍ଟ କିମ୍ବା PDF ସଞ୍ଚୟ କରନ୍ତୁ' : 'Print or Save as PDF'}
+    >
+      <span aria-hidden="true">🖨️</span>
+      <span class={lang === 'or' ? 'odia' : ''}>
+        {lang === 'or' ? 'ପ୍ରିଣ୍ଟ / PDF ସଞ୍ଚୟ' : 'Print / Save PDF'}
+      </span>
     </button>
   </div>
 </div>
@@ -56,48 +135,53 @@ const waHref = `https://wa.me/?text=${encodeURIComponent(`${title}\n${url}`)}`;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.75rem;
+    gap: 0.65rem 0.85rem;
     flex-wrap: wrap;
     padding: 0.85rem 1rem;
     border-radius: 14px;
     background: var(--surface);
-    border: 1px solid var(--border);
+    border: 1px solid var(--border-strong);
+    box-shadow: var(--shadow-sm);
   }
   .share-bar-top {
     margin: 1rem 0 1.4rem;
   }
   .share-bar-bottom {
-    margin: 2rem 0 0.5rem;
+    margin: 2rem 0 0.75rem;
   }
   .share-label {
-    font-size: 0.82rem;
-    font-weight: 700;
-    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: 800;
+    color: var(--ink-strong);
+    letter-spacing: 0.02em;
   }
   .share-buttons {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.45rem;
+    gap: 0.4rem;
   }
   .share-btn {
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
-    padding: 0.44rem 0.82rem;
+    gap: 0.34rem;
+    padding: 0.4rem 0.74rem;
     border-radius: 9px;
-    border: 1px solid var(--border);
+    border: 1px solid var(--border-strong);
     background: var(--surface-solid);
-    color: var(--ink);
-    font-size: 0.8rem;
+    color: var(--ink-strong);
+    font-size: 0.78rem;
     font-weight: 700;
     font-family: inherit;
+    line-height: 1.3;
     text-decoration: none;
     cursor: pointer;
-    transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+    transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
   }
   .share-btn:hover {
     transform: translateY(-1px);
     border-color: var(--primary);
+    background: var(--primary-soft);
+    color: var(--primary);
   }
   .share-wa {
     background: #15803d;
@@ -109,9 +193,64 @@ const waHref = `https://wa.me/?text=${encodeURIComponent(`${title}\n${url}`)}`;
     border-color: #166534;
     color: #ffffff;
   }
+  .share-fb {
+    background: #1d4ed8;
+    border-color: #1d4ed8;
+    color: #ffffff;
+  }
+  .share-fb:hover {
+    background: #1e40af;
+    border-color: #1e40af;
+    color: #ffffff;
+  }
+  .share-x {
+    background: #0f172a;
+    border-color: #334155;
+    color: #f8fafc;
+  }
+  .share-x:hover {
+    background: #1e293b;
+    border-color: #64748b;
+    color: #ffffff;
+  }
+  .share-tg {
+    background: #0284c7;
+    border-color: #0284c7;
+    color: #ffffff;
+  }
+  .share-tg:hover {
+    background: #0369a1;
+    border-color: #0369a1;
+    color: #ffffff;
+  }
+  .share-li {
+    background: #0a66c2;
+    border-color: #0a66c2;
+    color: #ffffff;
+  }
+  .share-li:hover {
+    background: #004182;
+    border-color: #004182;
+    color: #ffffff;
+  }
+  .share-print {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--ink-strong);
+  }
+  .share-print:hover {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #ffffff;
+  }
   .share-btn.is-copied {
     border-color: var(--success);
     background: var(--success-soft);
     color: var(--success);
+  }
+  @media print {
+    .share-bar {
+      display: none !important;
+    }
   }
 </style>

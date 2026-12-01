@@ -1,0 +1,843 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { READER_CATEGORIES, SITE } from '../../config/site';
+---
+
+<BaseLayout
+  title={`Admin Panel | ${SITE.name}`}
+  description="Restricted administration panel for Common Man Odisha."
+  lang="en"
+  canonicalPath="/admin/"
+  initialBodyLang="en"
+  noindex={true}
+>
+  <main id="main-content" class="admin-page" data-pagefind-ignore>
+    <div class="container">
+      <!-- Login View -->
+      <section id="admin-login-view" class="card admin-login-card" hidden>
+        <span class="sec-kicker">Restricted Area</span>
+        <h1 class="serif" style="margin:0 0 0.4rem;color:var(--ink-strong);">
+          Common Man Odisha Admin
+        </h1>
+        <p style="margin:0 0 1.2rem;font-size:0.88rem;color:var(--muted);">
+          Sign in with your administrator password to moderate submissions, manage subscribers, and
+          broadcast browser notifications.
+        </p>
+
+        <form id="admin-login-form" class="admin-form">
+          <label class="admin-field">
+            <span>Administrator Password</span>
+            <input
+              type="password"
+              name="password"
+              id="admin-password-input"
+              required
+              autocomplete="current-password"
+              placeholder="Enter admin password"
+            />
+          </label>
+          <button type="submit" class="btn btn-primary" id="admin-login-btn">Sign In</button>
+          <p id="admin-login-error" class="admin-msg is-err" role="alert"></p>
+        </form>
+      </section>
+
+      <!-- Authenticated Dashboard -->
+      <section id="admin-dashboard-view" hidden>
+        <div class="admin-topbar">
+          <div>
+            <span class="sec-kicker">Administration</span>
+            <h1 class="serif" style="margin:0;font-size:1.65rem;color:var(--ink-strong);">
+              Minimal Control Panel
+            </h1>
+          </div>
+          <button type="button" id="admin-logout-btn" class="btn btn-ghost">Sign Out</button>
+        </div>
+
+        <!-- Strictly 4 Minimal Tabs -->
+        <div class="admin-tabs" role="tablist" aria-label="Admin sections">
+          <button type="button" class="admin-tab active" role="tab" aria-selected="true" data-tab="submissions">
+            1. Reader Submissions
+          </button>
+          <button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab="requests">
+            2. Reader Requests
+          </button>
+          <button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab="subscribers">
+            3. Email Subscribers
+          </button>
+          <button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab="notifications">
+            4. Browser Notifications
+          </button>
+        </div>
+
+        <!-- TAB 1: Reader Submissions -->
+        <div class="admin-panel" data-panel="submissions">
+          <div class="panel-head">
+            <div class="filter-bar" style="margin:0;" id="subm-status-filters">
+              <button type="button" class="filter-pill active" data-subm-status="pending">
+                Pending (<span data-count="pending">0</span>)
+              </button>
+              <button type="button" class="filter-pill" data-subm-status="approved">
+                Approved (<span data-count="approved">0</span>)
+              </button>
+              <button type="button" class="filter-pill" data-subm-status="rejected">
+                Rejected (<span data-count="rejected">0</span>)
+              </button>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" id="subm-refresh-btn">↻ Refresh</button>
+          </div>
+          <div id="subm-list" class="admin-list"></div>
+        </div>
+
+        <!-- TAB 2: Reader Requests -->
+        <div class="admin-panel" data-panel="requests" hidden>
+          <div class="panel-head">
+            <div class="filter-bar" style="margin:0;" id="req-status-filters">
+              <button type="button" class="filter-pill active" data-req-status="open">
+                Open (<span data-rcount="open">0</span>)
+              </button>
+              <button type="button" class="filter-pill" data-req-status="fulfilled">
+                Fulfilled (<span data-rcount="fulfilled">0</span>)
+              </button>
+              <button type="button" class="filter-pill" data-req-status="dismissed">
+                Dismissed (<span data-rcount="dismissed">0</span>)
+              </button>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" id="req-refresh-btn">↻ Refresh</button>
+          </div>
+          <div id="req-list" class="admin-list"></div>
+        </div>
+
+        <!-- TAB 3: Email Subscribers -->
+        <div class="admin-panel" data-panel="subscribers" hidden>
+          <div class="panel-head card" style="padding:1rem;">
+            <div class="sub-stats">
+              <strong>Total: <span id="sub-total-count">0</span></strong>
+              <span class="muted">Active: <span id="sub-active-count">0</span></span>
+            </div>
+            <div class="sub-tools">
+              <input
+                type="search"
+                id="sub-search-input"
+                class="admin-input"
+                placeholder="Search email..."
+                aria-label="Search subscribers"
+              />
+              <a href="/api/admin/subscribers/export" class="btn btn-accent btn-sm">
+                ⬇ Export CSV
+              </a>
+            </div>
+          </div>
+          <div id="sub-list" class="admin-list"></div>
+        </div>
+
+        <!-- TAB 4: Browser Notifications -->
+        <div class="admin-panel" data-panel="notifications" hidden>
+          <div class="card admin-push-card">
+            <div class="push-stat-pill">
+              🔔 Active Browser Subscriptions: <strong id="push-active-count">0</strong>
+            </div>
+
+            <form id="admin-push-form" class="admin-form" style="margin-top:1rem;">
+              <label class="admin-field">
+                <span>Notification Title *</span>
+                <input
+                  type="text"
+                  name="title"
+                  required
+                  maxlength="120"
+                  placeholder="e.g., New Odisha Scholarship Guide Published"
+                />
+              </label>
+
+              <label class="admin-field">
+                <span>Notification Message *</span>
+                <textarea
+                  name="message"
+                  rows="3"
+                  required
+                  maxlength="300"
+                  placeholder="Short, clear alert text shown in the reader's browser notification..."
+                ></textarea>
+              </label>
+
+              <label class="admin-field">
+                <span>Target URL (path like /en/... or https://...)</span>
+                <input
+                  type="text"
+                  name="url"
+                  value="/"
+                  maxlength="300"
+                  placeholder="/en/welfare-schemes/subhadra-yojana-odisha-guide/"
+                />
+              </label>
+
+              <div class="push-actions">
+                <button type="submit" class="btn btn-accent" id="push-send-btn">
+                  📣 Send Notification
+                </button>
+              </div>
+              <p id="push-send-result" class="admin-msg" role="status" aria-live="polite"></p>
+            </form>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script is:inline define:vars={{ categories: READER_CATEGORIES }}>
+    document.addEventListener('DOMContentLoaded', () => {
+      const catNames = {};
+      categories.forEach((c) => {
+        catNames[c.id] = c.en;
+      });
+
+      const loginView = document.getElementById('admin-login-view');
+      const dashView = document.getElementById('admin-dashboard-view');
+      const loginForm = document.getElementById('admin-login-form');
+      const loginErr = document.getElementById('admin-login-error');
+      const logoutBtn = document.getElementById('admin-logout-btn');
+
+      let currentTab = 'submissions';
+      let submStatus = 'pending';
+      let reqStatus = 'open';
+
+      const showLogin = () => {
+        if (dashView) dashView.hidden = true;
+        if (loginView) loginView.hidden = false;
+      };
+
+      const showDashboard = () => {
+        if (loginView) loginView.hidden = true;
+        if (dashView) dashView.hidden = false;
+        loadActiveTab();
+      };
+
+      const apiFetch = async (url, opts = {}) => {
+        const res = await fetch(url, {
+          credentials: 'same-origin',
+          ...opts,
+        });
+        if (res.status === 401 && url !== '/api/admin/login') {
+          showLogin();
+          throw new Error('Session expired');
+        }
+        return res;
+      };
+
+      const formatDate = (iso) => {
+        if (!iso) return '';
+        const d = new Date(iso);
+        return Number.isNaN(d.getTime()) ? iso : d.toLocaleString('en-IN');
+      };
+
+      /* TAB 1: Submissions */
+      const loadSubmissions = async () => {
+        const list = document.getElementById('subm-list');
+        if (!list) return;
+        list.textContent = 'Loading...';
+        try {
+          const res = await apiFetch(`/api/admin/resources?status=${encodeURIComponent(submStatus)}`);
+          const data = await res.json();
+          if (data.counts) {
+            ['pending', 'approved', 'rejected'].forEach((k) => {
+              const el = document.querySelector(`[data-count="${k}"]`);
+              if (el) el.textContent = String(data.counts[k] || 0);
+            });
+          }
+
+          list.innerHTML = '';
+          const items = data.resources || [];
+          if (items.length === 0) {
+            const p = document.createElement('p');
+            p.className = 'empty-state';
+            p.textContent = `No ${submStatus} submissions.`;
+            list.appendChild(p);
+            return;
+          }
+
+          items.forEach((item) => {
+            const card = document.createElement('div');
+            card.className = 'card admin-item';
+
+            const head = document.createElement('div');
+            head.className = 'admin-item-head';
+            const title = document.createElement('strong');
+            title.textContent = item.title;
+            const meta = document.createElement('span');
+            meta.className = 'admin-meta';
+            meta.textContent = `${catNames[item.category] || item.category} · ${item.lang.toUpperCase()} · ${item.contributor_name} · ${formatDate(item.created_at)}`;
+            head.appendChild(title);
+            head.appendChild(meta);
+
+            const link = document.createElement('a');
+            link.href = item.url;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            link.className = 'admin-url';
+            link.textContent = item.url;
+
+            const desc = document.createElement('p');
+            desc.className = 'admin-desc';
+            desc.textContent = item.description;
+
+            const actions = document.createElement('div');
+            actions.className = 'admin-actions';
+
+            if (item.status !== 'approved') {
+              const approveBtn = document.createElement('button');
+              approveBtn.type = 'button';
+              approveBtn.className = 'btn btn-primary btn-sm';
+              approveBtn.textContent = '✓ Approve';
+              approveBtn.addEventListener('click', async () => {
+                await apiFetch(`/api/admin/resources/${item.id}`, {
+                  method: 'PATCH',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ status: 'approved' }),
+                });
+                loadSubmissions();
+              });
+              actions.appendChild(approveBtn);
+            }
+
+            if (item.status !== 'rejected') {
+              const rejectBtn = document.createElement('button');
+              rejectBtn.type = 'button';
+              rejectBtn.className = 'btn btn-ghost btn-sm';
+              rejectBtn.textContent = '✕ Reject';
+              rejectBtn.addEventListener('click', async () => {
+                await apiFetch(`/api/admin/resources/${item.id}`, {
+                  method: 'PATCH',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ status: 'rejected' }),
+                });
+                loadSubmissions();
+              });
+              actions.appendChild(rejectBtn);
+            }
+
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'btn btn-danger btn-sm';
+            delBtn.textContent = '🗑 Delete';
+            delBtn.addEventListener('click', async () => {
+              if (!confirm('Delete this submission permanently?')) return;
+              await apiFetch(`/api/admin/resources/${item.id}`, { method: 'DELETE' });
+              loadSubmissions();
+            });
+            actions.appendChild(delBtn);
+
+            card.appendChild(head);
+            card.appendChild(link);
+            card.appendChild(desc);
+            card.appendChild(actions);
+            list.appendChild(card);
+          });
+        } catch (_) {}
+      };
+
+      /* TAB 2: Reader Requests */
+      const loadRequests = async () => {
+        const list = document.getElementById('req-list');
+        if (!list) return;
+        list.textContent = 'Loading...';
+        try {
+          const res = await apiFetch(`/api/admin/requests?status=${encodeURIComponent(reqStatus)}`);
+          const data = await res.json();
+          if (data.counts) {
+            ['open', 'fulfilled', 'dismissed'].forEach((k) => {
+              const el = document.querySelector(`[data-rcount="${k}"]`);
+              if (el) el.textContent = String(data.counts[k] || 0);
+            });
+          }
+
+          list.innerHTML = '';
+          const items = data.requests || [];
+          if (items.length === 0) {
+            const p = document.createElement('p');
+            p.className = 'empty-state';
+            p.textContent = `No ${reqStatus} requests.`;
+            list.appendChild(p);
+            return;
+          }
+
+          items.forEach((req) => {
+            const card = document.createElement('div');
+            card.className = 'card admin-item';
+
+            const head = document.createElement('div');
+            head.className = 'admin-item-head';
+            const title = document.createElement('strong');
+            title.textContent = req.topic;
+            const meta = document.createElement('span');
+            meta.className = 'admin-meta';
+            meta.textContent = `${catNames[req.category] || req.category} · ${req.lang.toUpperCase()} · ${req.requester_name} · ${formatDate(req.created_at)}`;
+            head.appendChild(title);
+            head.appendChild(meta);
+            card.appendChild(head);
+
+            if (req.details) {
+              const p = document.createElement('p');
+              p.className = 'admin-desc';
+              p.textContent = req.details;
+              card.appendChild(p);
+            }
+
+            const resolveRow = document.createElement('div');
+            resolveRow.className = 'resolve-row';
+
+            const urlInput = document.createElement('input');
+            urlInput.type = 'text';
+            urlInput.className = 'admin-input';
+            urlInput.placeholder = 'Resolution URL (https://... or /en/...)';
+            urlInput.value = req.resolution_url || '';
+
+            const fulfillBtn = document.createElement('button');
+            fulfillBtn.type = 'button';
+            fulfillBtn.className = 'btn btn-primary btn-sm';
+            fulfillBtn.textContent = '✓ Mark Fulfilled';
+            fulfillBtn.addEventListener('click', async () => {
+              const resolution_url = urlInput.value.trim();
+              const r = await apiFetch(`/api/admin/requests/${req.id}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ status: 'fulfilled', resolution_url }),
+              });
+              if (!r.ok) {
+                const err = await r.json().catch(() => ({}));
+                alert(err.error || 'Could not update request.');
+                return;
+              }
+              loadRequests();
+            });
+
+            resolveRow.appendChild(urlInput);
+            resolveRow.appendChild(fulfillBtn);
+            card.appendChild(resolveRow);
+
+            const actions = document.createElement('div');
+            actions.className = 'admin-actions';
+
+            if (req.status !== 'dismissed') {
+              const dismissBtn = document.createElement('button');
+              dismissBtn.type = 'button';
+              dismissBtn.className = 'btn btn-ghost btn-sm';
+              dismissBtn.textContent = 'Dismiss';
+              dismissBtn.addEventListener('click', async () => {
+                await apiFetch(`/api/admin/requests/${req.id}`, {
+                  method: 'PATCH',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ status: 'dismissed', resolution_url: req.resolution_url || '' }),
+                });
+                loadRequests();
+              });
+              actions.appendChild(dismissBtn);
+            }
+
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'btn btn-danger btn-sm';
+            delBtn.textContent = '🗑 Delete';
+            delBtn.addEventListener('click', async () => {
+              if (!confirm('Delete this reader request permanently?')) return;
+              await apiFetch(`/api/admin/requests/${req.id}`, { method: 'DELETE' });
+              loadRequests();
+            });
+            actions.appendChild(delBtn);
+
+            card.appendChild(actions);
+            list.appendChild(card);
+          });
+        } catch (_) {}
+      };
+
+      /* TAB 3: Email Subscribers */
+      const loadSubscribers = async () => {
+        const list = document.getElementById('sub-list');
+        const q = (document.getElementById('sub-search-input')?.value || '').trim();
+        if (!list) return;
+        list.textContent = 'Loading...';
+        try {
+          const res = await apiFetch(`/api/admin/subscribers?q=${encodeURIComponent(q)}`);
+          const data = await res.json();
+          const totalEl = document.getElementById('sub-total-count');
+          const activeEl = document.getElementById('sub-active-count');
+          if (totalEl) totalEl.textContent = String(data.total || 0);
+          if (activeEl) activeEl.textContent = String(data.active || 0);
+
+          list.innerHTML = '';
+          const items = data.subscribers || [];
+          if (items.length === 0) {
+            const p = document.createElement('p');
+            p.className = 'empty-state';
+            p.textContent = 'No subscribers found.';
+            list.appendChild(p);
+            return;
+          }
+
+          items.forEach((sub) => {
+            const row = document.createElement('div');
+            row.className = 'card sub-row';
+
+            const info = document.createElement('div');
+            const email = document.createElement('strong');
+            email.textContent = sub.email;
+            const meta = document.createElement('div');
+            meta.className = 'admin-meta';
+            meta.textContent = `${sub.lang.toUpperCase()} · ${sub.status} · ${formatDate(sub.created_at)}`;
+            info.appendChild(email);
+            info.appendChild(meta);
+
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'btn btn-danger btn-sm';
+            delBtn.textContent = 'Delete';
+            delBtn.addEventListener('click', async () => {
+              if (!confirm(`Remove subscriber ${sub.email}?`)) return;
+              await apiFetch(`/api/admin/subscribers/${sub.id}`, { method: 'DELETE' });
+              loadSubscribers();
+            });
+
+            row.appendChild(info);
+            row.appendChild(delBtn);
+            list.appendChild(row);
+          });
+        } catch (_) {}
+      };
+
+      /* TAB 4: Browser Notifications */
+      const loadPushStats = async () => {
+        try {
+          const res = await apiFetch('/api/admin/push/stats');
+          const data = await res.json();
+          const el = document.getElementById('push-active-count');
+          if (el) el.textContent = String(data.count || 0);
+        } catch (_) {}
+      };
+
+      const loadActiveTab = () => {
+        if (currentTab === 'submissions') loadSubmissions();
+        else if (currentTab === 'requests') loadRequests();
+        else if (currentTab === 'subscribers') loadSubscribers();
+        else if (currentTab === 'notifications') loadPushStats();
+      };
+
+      // Tab switching
+      document.querySelectorAll('.admin-tab').forEach((tabBtn) => {
+        tabBtn.addEventListener('click', () => {
+          currentTab = tabBtn.getAttribute('data-tab') || 'submissions';
+          document.querySelectorAll('.admin-tab').forEach((b) => {
+            const active = b === tabBtn;
+            b.classList.toggle('active', active);
+            b.setAttribute('aria-selected', String(active));
+          });
+          document.querySelectorAll('.admin-panel').forEach((panel) => {
+            panel.hidden = panel.getAttribute('data-panel') !== currentTab;
+          });
+          loadActiveTab();
+        });
+      });
+
+      // Subm filter clicks
+      document.querySelectorAll('[data-subm-status]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          submStatus = btn.getAttribute('data-subm-status') || 'pending';
+          document.querySelectorAll('[data-subm-status]').forEach((b) =>
+            b.classList.toggle('active', b === btn)
+          );
+          loadSubmissions();
+        });
+      });
+      document.getElementById('subm-refresh-btn')?.addEventListener('click', loadSubmissions);
+
+      // Req filter clicks
+      document.querySelectorAll('[data-req-status]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          reqStatus = btn.getAttribute('data-req-status') || 'open';
+          document.querySelectorAll('[data-req-status]').forEach((b) =>
+            b.classList.toggle('active', b === btn)
+          );
+          loadRequests();
+        });
+      });
+      document.getElementById('req-refresh-btn')?.addEventListener('click', loadRequests);
+
+      // Subscriber search
+      let searchTimer = null;
+      document.getElementById('sub-search-input')?.addEventListener('input', () => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(loadSubscribers, 250);
+      });
+
+      // Push broadcast send
+      const pushForm = document.getElementById('admin-push-form');
+      const pushResult = document.getElementById('push-send-result');
+      pushForm?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const fd = new FormData(pushForm);
+        const title = String(fd.get('title') || '').trim();
+        const message = String(fd.get('message') || '').trim();
+        const url = String(fd.get('url') || '/').trim() || '/';
+
+        if (!confirm(`Send browser notification "${title}" to all active subscribers?`)) return;
+
+        const btn = document.getElementById('push-send-btn');
+        if (btn) btn.disabled = true;
+        if (pushResult) {
+          pushResult.textContent = 'Sending notifications...';
+          pushResult.className = 'admin-msg';
+        }
+
+        try {
+          const res = await apiFetch('/api/admin/push/send', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ title, message, url }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data.ok) {
+            if (pushResult) {
+              pushResult.textContent = `✓ Broadcast complete — Sent: ${data.sent}, Failed: ${data.failed}, Cleaned expired: ${data.cleaned} (Total attempted: ${data.total}).`;
+              pushResult.className = 'admin-msg is-ok';
+            }
+            pushForm.reset();
+            loadPushStats();
+          } else if (pushResult) {
+            pushResult.textContent = data.error || 'Failed to send notification.';
+            pushResult.className = 'admin-msg is-err';
+          }
+        } catch (_) {
+          if (pushResult) {
+            pushResult.textContent = 'Network error while sending notification.';
+            pushResult.className = 'admin-msg is-err';
+          }
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      });
+
+      // Login
+      loginForm?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const pw = document.getElementById('admin-password-input')?.value || '';
+        const btn = document.getElementById('admin-login-btn');
+        if (loginErr) loginErr.textContent = '';
+        if (btn) btn.disabled = true;
+
+        try {
+          const res = await fetch('/api/admin/login', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password: pw }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data.ok) {
+            loginForm.reset();
+            showDashboard();
+          } else if (loginErr) {
+            loginErr.textContent = data.error || 'Invalid password.';
+          }
+        } catch (_) {
+          if (loginErr) loginErr.textContent = 'Network error. Please try again.';
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      });
+
+      // Logout
+      logoutBtn?.addEventListener('click', async () => {
+        await fetch('/api/admin/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+        showLogin();
+      });
+
+      // Initial session check
+      fetch('/api/admin/session', { credentials: 'same-origin' })
+        .then((res) => (res.ok ? showDashboard() : showLogin()))
+        .catch(showLogin);
+    });
+  </script>
+</BaseLayout>
+
+<style>
+  .admin-page {
+    padding: 2.5rem 0 4rem;
+    min-height: 70vh;
+  }
+  .admin-login-card {
+    max-width: 440px;
+    margin: 2rem auto;
+  }
+  .admin-topbar {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.5rem;
+  }
+  .admin-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-bottom: 1.35rem;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 0.75rem;
+  }
+  .admin-tab {
+    border: 1px solid var(--border-strong);
+    background: var(--surface-solid);
+    color: var(--ink);
+    padding: 0.52rem 0.95rem;
+    border-radius: 10px;
+    font-family: inherit;
+    font-size: 0.84rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+  .admin-tab.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #ffffff;
+  }
+  :global(html[data-theme='dark']) .admin-tab.active {
+    background: #0d9488;
+    border-color: #0d9488;
+  }
+  .panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    margin-bottom: 1rem;
+  }
+  .admin-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+  }
+  :global(.admin-item) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  :global(.admin-item-head) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+  :global(.admin-meta) {
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+  :global(.admin-url) {
+    font-size: 0.82rem;
+    color: var(--primary);
+    word-break: break-all;
+    font-weight: 600;
+  }
+  :global(.admin-desc) {
+    margin: 0;
+    font-size: 0.88rem;
+    color: var(--ink);
+  }
+  :global(.admin-actions) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 0.25rem;
+  }
+  :global(.resolve-row) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.25rem;
+  }
+  :global(.resolve-row .admin-input) {
+    flex: 1 1 260px;
+  }
+  :global(.sub-row) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    padding: 0.9rem 1.1rem;
+  }
+  .sub-stats {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+    font-size: 0.9rem;
+  }
+  .sub-stats .muted {
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .sub-tools {
+    display: flex;
+    gap: 0.55rem;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .admin-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+  }
+  .admin-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    font-size: 0.83rem;
+    font-weight: 700;
+    color: var(--ink-strong);
+  }
+  .admin-field input,
+  .admin-field textarea,
+  :global(.admin-input) {
+    font-family: inherit;
+    font-size: 0.88rem;
+    padding: 0.54rem 0.78rem;
+    border-radius: 10px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface-solid);
+    color: var(--ink-strong);
+  }
+  :global(.btn-sm) {
+    padding: 0.42rem 0.78rem;
+    font-size: 0.8rem;
+  }
+  .admin-push-card {
+    max-width: 640px;
+  }
+  .push-stat-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.38rem 0.85rem;
+    border-radius: 999px;
+    background: var(--primary-soft);
+    color: var(--primary);
+    font-size: 0.84rem;
+    font-weight: 700;
+  }
+  .admin-msg {
+    margin: 0;
+    font-size: 0.84rem;
+    font-weight: 700;
+    min-height: 1.2em;
+  }
+  .admin-msg.is-ok {
+    color: var(--success);
+  }
+  .admin-msg.is-err {
+    color: var(--danger);
+  }
+  :global(.empty-state) {
+    color: var(--muted);
+    font-size: 0.9rem;
+    font-style: italic;
+  }
+</style>

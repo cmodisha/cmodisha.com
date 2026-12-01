@@ -75,3 +75,67 @@ export function formatCategory(slug: string | undefined, lang: 'en' | 'or'): str
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(' ');
 }
+
+export interface FaqEntry {
+  question: string;
+  answer: string;
+}
+
+function stripMarkdown(input: string): string {
+  return input
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/\*([^*]+)\*/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Extracts FAQ items from frontmatter (if provided) or from a markdown FAQ section
+ * (e.g., `## 7. Frequently Asked Questions (FAQ)` or `## ୭. ସାଧାରଣ ପ୍ରଶ୍ନ ଓ ଉତ୍ତର (FAQ)`).
+ */
+export function extractArticleFaqs(entry: AnyPost): FaqEntry[] {
+  const data = entry.data as Record<string, unknown>;
+  if (Array.isArray(data.faqs) && data.faqs.length > 0) {
+    return (data.faqs as FaqEntry[]).filter((f) => f.question && f.answer);
+  }
+
+  const body = typeof entry.body === 'string' ? entry.body : '';
+  if (!body) return [];
+
+  const headingMatch = body.match(
+    /^##\s+[^\n]*(?:FAQ|Frequently Asked Questions|ସାଧାରଣ ପ୍ରଶ୍ନ)[^\n]*$/im
+  );
+  if (!headingMatch || headingMatch.index === undefined) return [];
+
+  const afterHeading = body.slice(headingMatch.index + headingMatch[0].length);
+  const nextSectionIdx = afterHeading.search(/\n##\s+/);
+  const faqBlock = nextSectionIdx >= 0 ? afterHeading.slice(0, nextSectionIdx) : afterHeading;
+
+  const faqs: FaqEntry[] = [];
+  // Pattern 1: Bullet item `- **Question?**\n  Answer...`
+  const bulletRegex = /(?:^|\n)-\s+\*\*([^\n*]+?)\*\*\s*\n([\s\S]*?)(?=\n-\s+\*\*|\s*$)/g;
+  let match: RegExpExecArray | null;
+  while ((match = bulletRegex.exec(faqBlock)) !== null) {
+    const q = stripMarkdown(match[1]);
+    const a = stripMarkdown(match[2]);
+    if (q && a) {
+      faqs.push({ question: q, answer: a });
+    }
+  }
+
+  // Pattern 2 fallback: `### Question?\nAnswer...`
+  if (faqs.length === 0) {
+    const h3Regex = /(?:^|\n)###\s+([^\n]+)\n([\s\S]*?)(?=\n###\s+|\s*$)/g;
+    while ((match = h3Regex.exec(faqBlock)) !== null) {
+      const q = stripMarkdown(match[1]);
+      const a = stripMarkdown(match[2]);
+      if (q && a) {
+        faqs.push({ question: q, answer: a });
+      }
+    }
+  }
+
+  return faqs;
+}

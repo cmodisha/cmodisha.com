@@ -1,10 +1,22 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "cmodisha-awareness",
+  "account_id": "2312ea206d2f0e2c8fc048e46cf9be68",
+  "main": "src/worker.ts",
   "compatibility_date": "2026-11-28",
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "html_handling": "auto-trailing-slash"
-  }
+    "html_handling": "auto-trailing-slash",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "cmodisha-db",
+      "database_id": "f7e276fe-b0d1-4bae-be20-8ca122d392fc",
+      "migrations_dir": "migrations"
+    }
+  ]
 }

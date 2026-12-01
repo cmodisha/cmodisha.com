@@ -24,6 +24,14 @@ const articleSchema = z.object({
       officialUrl: z.string().url().optional(),
     })
     .optional(),
+  faqs: z
+    .array(
+      z.object({
+        question: z.string(),
+        answer: z.string(),
+      })
+    )
+    .optional(),
 });
 
 export const collections = {
