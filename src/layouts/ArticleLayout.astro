@@ -231,15 +231,17 @@ const jsonLd = {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 265px;
     gap: 2.25rem;
-    padding-top: 2rem;
+    padding-top: 2.1rem;
     padding-bottom: 3.5rem;
     align-items: start;
   }
   .article-main {
-    max-width: 76ch;
+    max-width: 74ch;
     width: 100%;
     min-width: 0;
     background: var(--article-surface);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
     border: 1px solid var(--border);
     border-radius: 20px;
     padding: 2rem 2.15rem;
@@ -334,7 +336,7 @@ const jsonLd = {
   /* Mobile Collapsible TOC */
   .toc-mobile {
     display: none;
-    background: var(--surface);
+    background: var(--surface-solid);
     border: 1px solid var(--border);
     border-radius: 13px;
     padding: 0.8rem 1rem;
@@ -548,7 +550,7 @@ const jsonLd = {
     top: 92px;
   }
   .toc-card {
-    background: var(--surface);
+    background: var(--surface-solid);
     border: 1px solid var(--border);
     border-radius: 16px;
     padding: 1.15rem;
