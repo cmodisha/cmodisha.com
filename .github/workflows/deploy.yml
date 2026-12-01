@@ -1,40 +1,81 @@
-{
-  "name": "Deploy cmodisha.com to Cloudflare Workers",
-  "on": {
-    "push": {
-      "branches": [
-        "main"
-      ]
-    }
-  },
-  "jobs": {
-    "deploy": {
-      "runs-on": "ubuntu-latest",
-      "steps": [
-        {
-          "uses": "actions/checkout@v4"
-        },
-        {
-          "uses": "actions/setup-node@v4",
-          "with": {
-            "node-version": "22",
-            "cache": "npm"
-          }
-        },
-        {
-          "run": "npm ci"
-        },
-        {
-          "run": "npm run build"
-        },
-        {
-          "uses": "cloudflare/wrangler-action@v3",
-          "with": {
-            "apiToken": "${{ secrets.CLOUDFLARE_API_TOKEN }}",
-            "accountId": "${{ secrets.CLOUDFLARE_ACCOUNT_ID }}"
-          }
-        }
-      ]
-    }
-  }
-}
+name: Deploy cmodisha.com to Cloudflare Workers
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-cmodisha
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build, Verify & Deploy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build static site and Pagefind index
+        run: npm run build
+
+      - name: Run strict content and brand guardrails
+        run: |
+          set -euo pipefail
+          if grep -rnE "Advocate|M\.A\. in Education" src/ public/ dist/; then
+            echo "::error::Forbidden strings ('Advocate' or 'M.A. in Education') found!"
+            exit 1
+          fi
+          for expected in \
+            "✒️ Creative Content Writer" \
+            "💻 Tech Enthusiast" \
+            "🎓 Educator & Academic" \
+            "🌿 Literary Voice for Social Awareness" \
+            "M.A. in English" \
+            "Ravenshaw University, Cuttack" \
+            "Dual UGC-NET Qualified" \
+            "English & Education" \
+            "B.Ed." \
+            "UGCTE, Baripada"
+          do
+            if ! grep -qF "$expected" dist/index.html; then
+              echo "::error::Missing required author profile text in dist/index.html: $expected"
+              exit 1
+            fi
+          done
+          echo "All guardrails passed."
+
+      - name: Verify Cloudflare API credentials are configured
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::Missing GitHub Actions secret CLOUDFLARE_API_TOKEN. Create a Cloudflare API token with 'Workers Scripts:Edit', 'Account Settings:Read', and 'D1:Edit' permissions and run: gh secret set CLOUDFLARE_API_TOKEN -R cmodisha/cmodisha.com"
+            exit 1
+          fi
+
+      - name: Apply Cloudflare D1 migrations (if configured)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || '2312ea206d2f0e2c8fc048e46cf9be68' }}
+        run: |
+          if [ -d migrations ] && ls migrations/*.sql >/dev/null 2>&1; then
+            yes | npx wrangler d1 migrations apply cmodisha-db --remote
+          fi
+
+      - name: Deploy to Cloudflare Workers
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || '2312ea206d2f0e2c8fc048e46cf9be68' }}
+        run: npx wrangler deploy
