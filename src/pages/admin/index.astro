@@ -138,13 +138,25 @@ const articleCategories = Object.entries(CATEGORY_LABELS).map(([id, labels]) => 
         <!-- TAB 1: AI PUBLISHING STUDIO                                         -->
         <!-- =================================================================== -->
         <div class="admin-panel" data-panel="studio">
+          <!-- Autosave Recovery Banner -->
+          <div id="autosave-banner" class="autosave-banner" hidden>
+            <div>
+              <strong>💾 Unsaved draft recovered</strong>
+              <span id="autosave-meta" class="studio-sub" style="margin-left:0.45rem;"></span>
+            </div>
+            <div class="autosave-actions">
+              <button type="button" class="btn btn-primary btn-xs" id="autosave-restore-btn">Restore Draft</button>
+              <button type="button" class="btn btn-ghost btn-xs" id="autosave-discard-btn">Discard</button>
+            </div>
+          </div>
+
           <!-- AI Generator Panel -->
           <div class="card studio-ai-drawer">
             <div class="section-bar">
               <div>
-                <h2 class="studio-h2">✨ AI Post Generator (cmodisha.com House Style)</h2>
+                <h2 class="studio-h2">✨ AI Fact-Grounded Post Generator (cmodisha.com House Style)</h2>
                 <p class="studio-sub">
-                  Generates strict frontmatter-ready Markdown following the exact Odisha citizen guide blueprint, tables, FAQs, and CI guardrails.
+                  Grounded with Gemini Live Web Search &amp; URL Context, automatic internal linking from your published manifest, exact Markdown blueprint, and CI guardrails.
                 </p>
               </div>
               <button type="button" class="btn btn-ghost btn-sm" id="ai-drawer-toggle" aria-expanded="true">
@@ -173,24 +185,47 @@ const articleCategories = Object.entries(CATEGORY_LABELS).map(([id, labels]) => 
                 </label>
               </div>
 
-              <div class="grid-3-form" style="margin-top:0.65rem;">
-                <label class="admin-field" style="grid-column: span 2;">
-                  <span>Source Notes, Official Dates, Verified URLs &amp; Key Facts</span>
+              <div class="grid-3-form" style="margin-top:0.55rem;">
+                <label class="admin-field">
+                  <span>Source Notes, Official Dates &amp; Key Facts</span>
                   <textarea
                     id="ai-notes"
                     rows="3"
-                    placeholder="Paste official press release notes, verified .odisha.gov.in URLs, eligibility figures, helpline numbers, or outline bullet points..."
+                    placeholder="Paste press release facts, eligibility rules, helpline numbers, or outline bullet points..."
                   ></textarea>
                 </label>
 
                 <label class="admin-field">
-                  <span>Target Category</span>
-                  <select id="ai-category">
-                    {articleCategories.map((c) => (
-                      <option value={c.id}>{c.en} ({c.or})</option>
-                    ))}
-                  </select>
+                  <span>Reference Official URLs (optional, one per line, max 3)</span>
+                  <textarea
+                    id="ai-ref-urls"
+                    rows="3"
+                    placeholder="https://subhadra.odisha.gov.in/&#10;https://odisha.gov.in/..."
+                  ></textarea>
                 </label>
+
+                <div class="ai-side-opts">
+                  <label class="admin-field">
+                    <span>Target Category</span>
+                    <select id="ai-category">
+                      {articleCategories.map((c) => (
+                        <option value={c.id}>{c.en} ({c.or})</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label class="admin-field">
+                    <span>Draft Speed / Depth</span>
+                    <select id="ai-thinking-level">
+                      <option value="low">Fast (low thinking)</option>
+                      <option value="medium" selected>Balanced (medium)</option>
+                      <option value="high">Deep Research (high)</option>
+                    </select>
+                  </label>
+                  <label class="admin-checkbox-inline" style="margin-top:0.2rem;">
+                    <input type="checkbox" id="ai-web-search" checked />
+                    <span>🌐 Live Web Search Grounding</span>
+                  </label>
+                </div>
               </div>
 
               <div class="ai-action-row">
@@ -203,12 +238,18 @@ const articleCategories = Object.entries(CATEGORY_LABELS).map(([id, labels]) => 
                 <button type="button" class="btn btn-ghost btn-sm" id="ai-or-to-en-btn">
                   ⇄ Generate Matching English from Odia
                 </button>
-                <button type="button" class="btn btn-ghost btn-sm" id="ai-polish-btn">
-                  🪄 Polish SEO Meta
-                </button>
                 <span id="ai-status-text" class="admin-msg" style="margin-left:auto;"></span>
               </div>
               <div id="ai-warnings" class="warning-box" hidden></div>
+
+              <!-- Collapsible Verified Research Sources Bar -->
+              <details id="ai-sources-bar" class="sources-bar" hidden open>
+                <summary class="sources-summary">
+                  <span>🔎 Verified Research Sources (<strong id="ai-sources-count">0</strong>)</span>
+                  <span class="studio-sub" id="ai-queries-preview"></span>
+                </summary>
+                <div id="ai-sources-pills" class="sources-pills"></div>
+              </details>
             </div>
           </div>
 
@@ -270,77 +311,102 @@ const articleCategories = Object.entries(CATEGORY_LABELS).map(([id, labels]) => 
               </label>
             </div>
 
+            <!-- Quick AI Newsroom Refinement Bar -->
+            <div class="refine-bar" role="toolbar" aria-label="AI editorial refinements">
+              <span class="refine-label">AI Newsroom Tools:</span>
+              <button type="button" class="btn btn-ghost btn-xs" id="ai-polish-odia-btn">
+                ✨ Polish Odia Fluency
+              </button>
+              <button type="button" class="btn btn-ghost btn-xs" id="ai-strengthen-btn">
+                📊 Add/Refine Table &amp; FAQs
+              </button>
+              <button type="button" class="btn btn-ghost btn-xs" id="ai-polish-btn">
+                🪄 Optimize SEO Meta
+              </button>
+              <button type="button" class="btn btn-accent btn-xs" id="ai-broadcast-kit-btn">
+                📣 Generate Broadcast Kit
+              </button>
+            </div>
+
             <!-- Editor View Switcher + Markdown Toolbar -->
             <div class="editor-toolbar-row">
               <div class="seg-group" role="group" aria-label="Editor language view">
                 <button type="button" class="seg-btn active" data-ed-view="en">English (EN)</button>
                 <button type="button" class="seg-btn odia" data-ed-view="or">Odia (ଓଡ଼ିଆ)</button>
                 <button type="button" class="seg-btn" data-ed-view="split">Split EN + OR</button>
-                <button type="button" class="seg-btn" data-ed-view="preview">👁 Live Preview</button>
+                <button type="button" class="seg-btn" data-ed-view="preview">👁 Preview Only</button>
               </div>
 
-              <div class="md-toolbar" role="toolbar" aria-label="Markdown formatting">
-                <button type="button" class="md-btn" data-md="h2" title="Heading 2">H2</button>
-                <button type="button" class="md-btn" data-md="h3" title="Heading 3">H3</button>
-                <button type="button" class="md-btn" data-md="bold" title="Bold"><strong>B</strong></button>
-                <button type="button" class="md-btn" data-md="table" title="Insert At-a-Glance Table">Table</button>
-                <button type="button" class="md-btn" data-md="list" title="Insert Checklist">Checklist</button>
-                <button type="button" class="md-btn" data-md="callout" title="Insert Blockquote Callout">Callout</button>
-                <button type="button" class="md-btn" data-md="faq" title="Insert FAQ Block">FAQ</button>
-                <button type="button" class="md-btn" data-md="link" title="Insert Link">Link</button>
-              </div>
-            </div>
-
-            <!-- Editor Panes -->
-            <div class="editor-panes" id="editor-panes" data-view="en">
-              <div class="editor-pane" id="pane-en">
-                <div class="pane-badge">English Article · /en/<span class="slug-preview">...</span>/</div>
-                <label class="admin-field">
-                  <span>English Title <small class="char-cnt" id="cnt-en-title">0</small></span>
-                  <input type="text" id="ed-en-title" placeholder="Clear English guide headline..." />
+              <div class="md-toolbar-wrap">
+                <label class="admin-checkbox-inline side-preview-toggle">
+                  <input type="checkbox" id="ed-side-preview" checked />
+                  <span>Side-by-Side Preview</span>
                 </label>
-                <label class="admin-field">
-                  <span>English Summary / Meta Description <small class="char-cnt" id="cnt-en-desc">0 / 280</small></span>
-                  <textarea id="ed-en-desc" rows="2" maxlength="280" placeholder="Concise summary under 280 characters (required by Astro schema)..."></textarea>
-                </label>
-                <label class="admin-field">
-                  <span>English Markdown Body</span>
-                  <textarea id="ed-en-body" rows="16" class="code-area" placeholder="Start directly with the citizen-focused intro paragraph (frontmatter is generated automatically)..."></textarea>
-                </label>
-              </div>
-
-              <div class="editor-pane" id="pane-or">
-                <div class="pane-badge odia">ଓଡ଼ିଆ ଆଲେଖ୍ୟ · /or/<span class="slug-preview">...</span>/</div>
-                <label class="admin-field">
-                  <span>Odia Title (ଓଡ଼ିଆ ଶୀର୍ଷକ) <small class="char-cnt" id="cnt-or-title">0</small></span>
-                  <input type="text" id="ed-or-title" class="odia" placeholder="ସ୍ପଷ୍ଟ ଓଡ଼ିଆ ଶୀର୍ଷକ..." />
-                </label>
-                <label class="admin-field">
-                  <span>Odia Summary / Meta Description <small class="char-cnt" id="cnt-or-desc">0 / 280</small></span>
-                  <textarea id="ed-or-desc" rows="2" maxlength="280" class="odia" placeholder="୨୮୦ ଅକ୍ଷର ମଧ୍ୟରେ ଓଡ଼ିଆ ସାରାଂଶ..."></textarea>
-                </label>
-                <label class="admin-field">
-                  <span>Odia Markdown Body (ଓଡ଼ିଆ ବିଷୟବସ୍ତୁ)</span>
-                  <textarea id="ed-or-body" rows="16" class="code-area odia" placeholder="ସିଧାସଳଖ ଓଡ଼ିଆ ପରିଚୟ ଅନୁଚ୍ଛେଦରୁ ଆରମ୍ଭ କରନ୍ତୁ..."></textarea>
-                </label>
-              </div>
-            </div>
-
-            <!-- Live Rendered Preview Pane -->
-            <div id="studio-preview-wrap" class="preview-wrap" hidden>
-              <div class="preview-bar">
-                <strong>Live Rendered Preview</strong>
-                <div class="seg-group">
-                  <button type="button" class="seg-btn active" data-prev-lang="en">Preview EN</button>
-                  <button type="button" class="seg-btn odia" data-prev-lang="or">Preview ଓଡ଼ିଆ</button>
+                <div class="md-toolbar" role="toolbar" aria-label="Markdown formatting">
+                  <button type="button" class="md-btn" data-md="h2" title="Heading 2">H2</button>
+                  <button type="button" class="md-btn" data-md="h3" title="Heading 3">H3</button>
+                  <button type="button" class="md-btn" data-md="bold" title="Bold"><strong>B</strong></button>
+                  <button type="button" class="md-btn" data-md="table" title="Insert At-a-Glance Table">Table</button>
+                  <button type="button" class="md-btn" data-md="list" title="Insert Checklist">Checklist</button>
+                  <button type="button" class="md-btn" data-md="callout" title="Insert Blockquote Callout">Callout</button>
+                  <button type="button" class="md-btn" data-md="faq" title="Insert FAQ Block">FAQ</button>
+                  <button type="button" class="md-btn" data-md="link" title="Insert Link">Link</button>
                 </div>
               </div>
-              <article id="studio-preview-body" class="rendered-preview"></article>
+            </div>
+
+            <!-- Editor + Side-by-Side Live Preview Workspace -->
+            <div class="editor-workspace is-side-preview" id="editor-workspace">
+              <div class="editor-panes" id="editor-panes" data-view="en">
+                <div class="editor-pane" id="pane-en">
+                  <div class="pane-badge">English Article · /en/<span class="slug-preview">...</span>/</div>
+                  <label class="admin-field">
+                    <span>English Title <small class="char-cnt" id="cnt-en-title">0</small></span>
+                    <input type="text" id="ed-en-title" placeholder="Clear English guide headline..." />
+                  </label>
+                  <label class="admin-field">
+                    <span>English Summary / Meta Description <small class="char-cnt" id="cnt-en-desc">0 / 280</small></span>
+                    <textarea id="ed-en-desc" rows="2" maxlength="280" placeholder="Concise summary under 280 characters (required by Astro schema)..."></textarea>
+                  </label>
+                  <label class="admin-field">
+                    <span>English Markdown Body</span>
+                    <textarea id="ed-en-body" rows="16" class="code-area" placeholder="Start directly with the citizen-focused intro paragraph (frontmatter is generated automatically)..."></textarea>
+                  </label>
+                </div>
+
+                <div class="editor-pane" id="pane-or">
+                  <div class="pane-badge odia">ଓଡ଼ିଆ ଆଲେଖ୍ୟ · /or/<span class="slug-preview">...</span>/</div>
+                  <label class="admin-field">
+                    <span>Odia Title (ଓଡ଼ିଆ ଶୀର୍ଷକ) <small class="char-cnt" id="cnt-or-title">0</small></span>
+                    <input type="text" id="ed-or-title" class="odia" placeholder="ସ୍ପଷ୍ଟ ଓଡ଼ିଆ ଶୀର୍ଷକ..." />
+                  </label>
+                  <label class="admin-field">
+                    <span>Odia Summary / Meta Description <small class="char-cnt" id="cnt-or-desc">0 / 280</small></span>
+                    <textarea id="ed-or-desc" rows="2" maxlength="280" class="odia" placeholder="୨୮୦ ଅକ୍ଷର ମଧ୍ୟରେ ଓଡ଼ିଆ ସାରାଂଶ..."></textarea>
+                  </label>
+                  <label class="admin-field">
+                    <span>Odia Markdown Body (ଓଡ଼ିଆ ବିଷୟବସ୍ତୁ)</span>
+                    <textarea id="ed-or-body" rows="16" class="code-area odia" placeholder="ସିଧାସଳଖ ଓଡ଼ିଆ ପରିଚୟ ଅନୁଚ୍ଛେଦରୁ ଆରମ୍ଭ କରନ୍ତୁ..."></textarea>
+                  </label>
+                </div>
+              </div>
+
+              <!-- Live Rendered Preview Pane -->
+              <div id="studio-preview-wrap" class="preview-wrap">
+                <div class="preview-bar">
+                  <strong>👁 Live Rendered Preview</strong>
+                  <div class="seg-group">
+                    <button type="button" class="seg-btn active" data-prev-lang="en">EN</button>
+                    <button type="button" class="seg-btn odia" data-prev-lang="or">ଓଡ଼ିଆ</button>
+                  </div>
+                </div>
+                <article id="studio-preview-body" class="rendered-preview"></article>
+              </div>
             </div>
 
             <!-- Pre-Flight SEO & Guardrail Checklist + Actions -->
             <div class="preflight-box" id="preflight-box">
-              <div class="preflight-title">Pre-Flight Schema, SEO &amp; Guardrail Checklist</div>
+              <div class="preflight-title">Pre-Flight Schema, Table, Link &amp; Guardrail Checklist</div>
               <div class="preflight-grid" id="preflight-checks"></div>
             </div>
 
@@ -1075,35 +1141,138 @@ const articleCategories = Object.entries(CATEGORY_LABELS).map(([id, labels]) => 
         });
       });
 
-      const updateEditorMetrics = () => {
-        const slugVal = slugify(edSlug?.value || '');
-        document.querySelectorAll('.slug-preview').forEach((el) => {
-          el.textContent = `${edCat?.value || 'category'}/${slugVal || 'slug'}`;
-        });
-        const setCnt = (id, len, max) => {
-          const el = document.getElementById(id);
-          if (!el) return;
-          el.textContent = max ? `${len} / ${max}` : `${len} chars`;
-          el.classList.toggle('is-err', Boolean(max && len > max));
-        };
-        setCnt('cnt-en-title', (edEnTitle?.value || '').length);
-        setCnt('cnt-en-desc', (edEnDesc?.value || '').length, 280);
-        setCnt('cnt-or-title', (edOrTitle?.value || '').length);
-        setCnt('cnt-or-desc', (edOrDesc?.value || '').length, 280);
+      // Autosave to localStorage
+      const AUTOSAVE_KEY = 'cmo_admin_studio_autosave_v1';
+      let autosaveTimer = null;
 
-        runPreflightChecks();
-        if (!document.getElementById('studio-preview-wrap')?.hidden) {
-          refreshStudioPreview();
-        }
+      const collectEditorSnapshot = () => ({
+        currentDraftId: state.currentDraftId,
+        slug: edSlug?.value || '',
+        category: edCat?.value || 'citizen-services',
+        pub_date: edDate?.value || todayIst(),
+        tags: edTags?.value || '',
+        featured: Boolean(edFeatured?.checked),
+        hlLabel: edHlLabel?.value || '',
+        hlNumber: edHlNumber?.value || '',
+        hlUrl: edHlUrl?.value || '',
+        enTitle: edEnTitle?.value || '',
+        enDesc: edEnDesc?.value || '',
+        enBody: edEnBody?.value || '',
+        orTitle: edOrTitle?.value || '',
+        orDesc: edOrDesc?.value || '',
+        orBody: edOrBody?.value || '',
+        savedAt: new Date().toISOString(),
+      });
+
+      const scheduleAutosave = () => {
+        clearTimeout(autosaveTimer);
+        autosaveTimer = setTimeout(() => {
+          try {
+            const snap = collectEditorSnapshot();
+            const hasContent = Boolean(
+              snap.enTitle.trim() || snap.enBody.trim() || snap.orTitle.trim() || snap.orBody.trim()
+            );
+            if (hasContent) {
+              localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(snap));
+            }
+          } catch {}
+        }, 650);
       };
 
-      const runPreflightChecks = () => {
-        const box = document.getElementById('preflight-checks');
-        if (!box) return;
+      const clearAutosave = () => {
+        try { localStorage.removeItem(AUTOSAVE_KEY); } catch {}
+        const banner = document.getElementById('autosave-banner');
+        if (banner) banner.hidden = true;
+      };
+
+      const checkAutosaveRecovery = () => {
+        const banner = document.getElementById('autosave-banner');
+        const meta = document.getElementById('autosave-meta');
+        if (!banner) return;
+        try {
+          const raw = localStorage.getItem(AUTOSAVE_KEY);
+          if (!raw) return;
+          const snap = JSON.parse(raw);
+          if (!snap || !(snap.enTitle || snap.enBody || snap.orTitle || snap.orBody)) return;
+          if (meta) {
+            meta.textContent = `${snap.enTitle || snap.orTitle || snap.slug || 'Draft'} · ${fmtDate(snap.savedAt)}`;
+          }
+          banner.hidden = false;
+        } catch {}
+      };
+
+      document.getElementById('autosave-restore-btn')?.addEventListener('click', () => {
+        try {
+          const raw = localStorage.getItem(AUTOSAVE_KEY);
+          if (!raw) return;
+          const s = JSON.parse(raw);
+          state.currentDraftId = s.currentDraftId || null;
+          if (edSlug) edSlug.value = s.slug || '';
+          if (edCat && s.category) edCat.value = s.category;
+          if (edDate && s.pub_date) edDate.value = s.pub_date;
+          if (edTags) edTags.value = s.tags || '';
+          if (edFeatured) edFeatured.checked = Boolean(s.featured);
+          if (edHlLabel) edHlLabel.value = s.hlLabel || '';
+          if (edHlNumber) edHlNumber.value = s.hlNumber || '';
+          if (edHlUrl) edHlUrl.value = s.hlUrl || '';
+          if (edEnTitle) edEnTitle.value = s.enTitle || '';
+          if (edEnDesc) edEnDesc.value = s.enDesc || '';
+          if (edEnBody) edEnBody.value = s.enBody || '';
+          if (edOrTitle) edOrTitle.value = s.orTitle || '';
+          if (edOrDesc) edOrDesc.value = s.orDesc || '';
+          if (edOrBody) edOrBody.value = s.orBody || '';
+          const banner = document.getElementById('autosave-banner');
+          if (banner) banner.hidden = true;
+          updateEditorMetrics(true);
+          showToast('Recovered unsaved draft from browser storage.');
+        } catch {}
+      });
+
+      document.getElementById('autosave-discard-btn')?.addEventListener('click', () => {
+        clearAutosave();
+        showToast('Discarded recovered draft.');
+      });
+
+      // Detect malformed GFM pipe tables (missing separator or mismatched column counts)
+      const hasBrokenMarkdownTable = (md) => {
+        const lines = String(md || '').split('\n').map((l) => l.trim());
+        let i = 0;
+        while (i < lines.length) {
+          if (lines[i].startsWith('|') && lines[i].endsWith('|')) {
+            const block = [];
+            while (i < lines.length && lines[i].startsWith('|') && lines[i].endsWith('|')) {
+              block.push(lines[i]);
+              i++;
+            }
+            if (block.length < 2) return true;
+            const sepOk = /^\|(\s*:?-+:?\s*\|)+$/.test(block[1]);
+            if (!sepOk) return true;
+            const cols = block[0].slice(1, -1).split('|').length;
+            if (block.some((row) => row.slice(1, -1).split('|').length !== cols)) return true;
+          } else {
+            i++;
+          }
+        }
+        return false;
+      };
+
+      const evaluatePreflight = () => {
         const slugVal = slugify(edSlug?.value || '');
         const catVal = edCat?.value || '';
         const hasEn = Boolean((edEnTitle?.value || '').trim() || (edEnBody?.value || '').trim());
         const hasOr = Boolean((edOrTitle?.value || '').trim() || (edOrBody?.value || '').trim());
+        const enReady = !hasEn || (
+          (edEnTitle?.value || '').trim().length >= 3 &&
+          (edEnDesc?.value || '').trim().length >= 10 &&
+          (edEnDesc?.value || '').length <= 280 &&
+          (edEnBody?.value || '').trim().length >= 40
+        );
+        const orReady = !hasOr || (
+          (edOrTitle?.value || '').trim().length >= 3 &&
+          (edOrDesc?.value || '').trim().length >= 10 &&
+          (edOrDesc?.value || '').length <= 280 &&
+          (edOrBody?.value || '').trim().length >= 40
+        );
         const allText = [
           edEnTitle?.value, edEnDesc?.value, edEnBody?.value,
           edOrTitle?.value, edOrDesc?.value, edOrBody?.value,
@@ -1111,22 +1280,50 @@ const articleCategories = Object.entries(CATEGORY_LABELS).map(([id, labels]) => 
 
         const guardrailHit = forbiddenTerms.some((t) => new RegExp(t.replace(/\./g, '\\.'), 'i').test(allText));
         const unverifiedCount = (allText.match(/\[VERIFY_OFFICIAL_URL\]/g) || []).length;
+        const brokenTable = hasBrokenMarkdownTable(edEnBody?.value) || hasBrokenMarkdownTable(edOrBody?.value);
 
+        const blockingErrors = [];
+        if (slugVal.length < 3) blockingErrors.push('Valid kebab-case slug (min 3 chars) is required.');
+        if (!validCategorySet.has(catVal)) blockingErrors.push('Select a valid category.');
+        if (!hasEn && !hasOr) blockingErrors.push('Add at least English or Odia content.');
+        if (!enReady) blockingErrors.push('English frontmatter incomplete (title, summary 10–280 chars, body >= 40 chars).');
+        if (!orReady) blockingErrors.push('Odia frontmatter incomplete (title, summary 10–280 chars, body >= 40 chars).');
+        if (guardrailHit) blockingErrors.push('CI brand guardrail violation detected — remove prohibited phrasing.');
+
+        const confirmWarnings = [];
+        if (unverifiedCount > 0) confirmWarnings.push(`${unverifiedCount} leftover [VERIFY_OFFICIAL_URL] placeholder(s).`);
+        if (brokenTable) confirmWarnings.push('Malformed Markdown pipe table detected (check separator row & column count).');
+
+        return {
+          slugVal,
+          catVal,
+          hasEn,
+          hasOr,
+          enReady,
+          orReady,
+          guardrailHit,
+          unverifiedCount,
+          brokenTable,
+          blockingErrors,
+          confirmWarnings,
+        };
+      };
+
+      const runPreflightChecks = () => {
+        const box = document.getElementById('preflight-checks');
+        if (!box) return;
+        const pf = evaluatePreflight();
         const checks = [
-          { ok: slugVal.length >= 3, text: slugVal.length >= 3 ? `Valid slug (${slugVal})` : 'Slug required (min 3 chars)' },
-          { ok: validCategorySet.has(catVal), text: validCategorySet.has(catVal) ? `Valid category (${catVal})` : 'Select valid category' },
-          { ok: hasEn || hasOr, text: hasEn && hasOr ? 'Bilingual pair ready (EN + ଓଡ଼ିଆ)' : hasEn ? 'English content ready' : hasOr ? 'Odia content ready' : 'Add EN or OR content' },
-          {
-            ok: (!hasEn || ((edEnDesc?.value || '').trim().length > 10 && (edEnDesc?.value || '').length <= 280)) &&
-                (!hasOr || ((edOrDesc?.value || '').trim().length > 10 && (edOrDesc?.value || '').length <= 280)),
-            text: 'Summary within 280-char schema limit',
-          },
-          { ok: unverifiedCount === 0, text: unverifiedCount === 0 ? 'No unverified URL placeholders' : `${unverifiedCount} [VERIFY_OFFICIAL_URL] to replace` },
-          { ok: !guardrailHit, text: !guardrailHit ? 'CI brand guardrails passed' : 'CI brand guardrail violation detected!' },
+          { ok: pf.slugVal.length >= 3, text: pf.slugVal.length >= 3 ? `Valid slug (${pf.slugVal})` : 'Slug required (min 3 chars)', hard: true },
+          { ok: validCategorySet.has(pf.catVal), text: validCategorySet.has(pf.catVal) ? `Valid category (${pf.catVal})` : 'Select valid category', hard: true },
+          { ok: (pf.hasEn || pf.hasOr) && pf.enReady && pf.orReady, text: pf.hasEn && pf.hasOr ? 'Bilingual frontmatter & body valid' : pf.hasEn ? 'English frontmatter & body valid' : pf.hasOr ? 'Odia frontmatter & body valid' : 'Add EN or OR content', hard: true },
+          { ok: !pf.brokenTable, text: !pf.brokenTable ? 'Markdown tables valid' : 'Broken Markdown table detected', hard: false },
+          { ok: pf.unverifiedCount === 0, text: pf.unverifiedCount === 0 ? 'No [VERIFY_OFFICIAL_URL] placeholders' : `${pf.unverifiedCount} [VERIFY_OFFICIAL_URL] left`, hard: false },
+          { ok: !pf.guardrailHit, text: !pf.guardrailHit ? 'CI brand guardrails passed' : 'CI guardrail violation!', hard: true },
         ];
 
         box.innerHTML = checks
-          .map((c) => `<span class="pf-pill ${c.ok ? 'is-ok' : 'is-warn'}">${c.ok ? '✓' : '⚠'} ${escHtml(c.text)}</span>`)
+          .map((c) => `<span class="pf-pill ${c.ok ? 'is-ok' : c.hard ? 'is-err' : 'is-warn'}">${c.ok ? '✓' : c.hard ? '✕' : '⚠'} ${escHtml(c.text)}</span>`)
           .join('');
       };
 
@@ -1146,37 +1343,84 @@ const articleCategories = Object.entries(CATEGORY_LABELS).map(([id, labels]) => 
         `;
       };
 
+      const syncWorkspaceLayout = () => {
+        const ws = document.getElementById('editor-workspace');
+        const panes = document.getElementById('editor-panes');
+        const prevWrap = document.getElementById('studio-preview-wrap');
+        const sideChk = document.getElementById('ed-side-preview');
+        const activeBtn = document.querySelector('[data-ed-view].active');
+        const view = activeBtn?.getAttribute('data-ed-view') || 'en';
+        const isDesktop = window.innerWidth > 900;
+        const wantSide = Boolean(sideChk?.checked) && isDesktop && (view === 'en' || view === 'or');
+
+        if (view === 'preview') {
+          if (panes) panes.hidden = true;
+          if (prevWrap) prevWrap.hidden = false;
+          ws?.classList.remove('is-side-preview');
+          refreshStudioPreview();
+        } else {
+          if (panes) {
+            panes.hidden = false;
+            panes.setAttribute('data-view', view);
+          }
+          if (wantSide) {
+            state.previewLang = view;
+            document.querySelectorAll('[data-prev-lang]').forEach((b) => {
+              b.classList.toggle('active', b.getAttribute('data-prev-lang') === view);
+            });
+            if (prevWrap) prevWrap.hidden = false;
+            ws?.classList.add('is-side-preview');
+            refreshStudioPreview();
+          } else {
+            if (prevWrap) prevWrap.hidden = true;
+            ws?.classList.remove('is-side-preview');
+          }
+        }
+      };
+
+      const updateEditorMetrics = (skipAutosave = false) => {
+        const slugVal = slugify(edSlug?.value || '');
+        document.querySelectorAll('.slug-preview').forEach((el) => {
+          el.textContent = `${edCat?.value || 'category'}/${slugVal || 'slug'}`;
+        });
+        const setCnt = (id, len, max) => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          el.textContent = max ? `${len} / ${max}` : `${len} chars`;
+          el.classList.toggle('is-err', Boolean(max && len > max));
+        };
+        setCnt('cnt-en-title', (edEnTitle?.value || '').length);
+        setCnt('cnt-en-desc', (edEnDesc?.value || '').length, 280);
+        setCnt('cnt-or-title', (edOrTitle?.value || '').length);
+        setCnt('cnt-or-desc', (edOrDesc?.value || '').length, 280);
+
+        runPreflightChecks();
+        if (!document.getElementById('studio-preview-wrap')?.hidden) {
+          refreshStudioPreview();
+        }
+        if (!skipAutosave) scheduleAutosave();
+      };
+
       edEnTitle?.addEventListener('input', () => {
         if (!state.currentDraftId && !(edSlug?.value || '').trim()) {
           if (edSlug) edSlug.value = slugify(edEnTitle.value);
         }
         updateEditorMetrics();
       });
-      [edSlug, edCat, edDate, edEnDesc, edEnBody, edOrTitle, edOrDesc, edOrBody].forEach((el) => {
-        el?.addEventListener('input', updateEditorMetrics);
-        el?.addEventListener('change', updateEditorMetrics);
+      [edSlug, edCat, edDate, edTags, edHlLabel, edHlNumber, edHlUrl, edEnDesc, edEnBody, edOrTitle, edOrDesc, edOrBody].forEach((el) => {
+        el?.addEventListener('input', () => updateEditorMetrics());
+        el?.addEventListener('change', () => updateEditorMetrics());
       });
 
-      // Editor view switch (EN / OR / Split / Preview)
+      // Editor view switch (EN / OR / Split / Preview) & Side-by-Side Toggle
       document.querySelectorAll('[data-ed-view]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          const view = btn.getAttribute('data-ed-view') || 'en';
           document.querySelectorAll('[data-ed-view]').forEach((b) => b.classList.toggle('active', b === btn));
-          const panes = document.getElementById('editor-panes');
-          const prevWrap = document.getElementById('studio-preview-wrap');
-          if (view === 'preview') {
-            if (panes) panes.hidden = true;
-            if (prevWrap) prevWrap.hidden = false;
-            refreshStudioPreview();
-          } else {
-            if (panes) {
-              panes.hidden = false;
-              panes.setAttribute('data-view', view);
-            }
-            if (prevWrap) prevWrap.hidden = true;
-          }
+          syncWorkspaceLayout();
         });
       });
+      document.getElementById('ed-side-preview')?.addEventListener('change', syncWorkspaceLayout);
+      window.addEventListener('resize', syncWorkspaceLayout);
 
       document.querySelectorAll('[data-prev-lang]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -1223,7 +1467,50 @@ const articleCategories = Object.entries(CATEGORY_LABELS).map(([id, labels]) => 
         e.currentTarget.textContent = nextHidden ? '▸ Open Generator' : '▾ Toggle Generator';
       });
 
-      // Run AI generation helper
+      // Select top relevant existing site articles from manifest for internal linking
+      const getRelevantInternalArticles = (category) => {
+        const list = state.manifest || [];
+        if (list.length === 0) return [];
+        const sameCat = list.filter((a) => a.category === category);
+        const others = list.filter((a) => a.category !== category);
+        const picked = [...sameCat.slice(0, 8), ...others.slice(0, 6)];
+        return picked.slice(0, 14).map((a) => ({
+          title: a.title,
+          url: a.url,
+          lang: a.lang,
+          category: a.category,
+        }));
+      };
+
+      const renderGroundingSources = (sources, queries) => {
+        const bar = document.getElementById('ai-sources-bar');
+        const cntEl = document.getElementById('ai-sources-count');
+        const qEl = document.getElementById('ai-queries-preview');
+        const pillsEl = document.getElementById('ai-sources-pills');
+        if (!bar || !pillsEl) return;
+        const srcList = Array.isArray(sources) ? sources : [];
+        const qList = Array.isArray(queries) ? queries : [];
+        if (srcList.length === 0 && qList.length === 0) {
+          bar.hidden = true;
+          return;
+        }
+        if (cntEl) cntEl.textContent = String(srcList.length);
+        if (qEl) {
+          qEl.textContent = qList.length > 0 ? `Queries: ${qList.slice(0, 3).join(' · ')}` : '';
+        }
+        pillsEl.innerHTML =
+          srcList.length > 0
+            ? srcList
+                .map(
+                  (s) =>
+                    `<a href="${escHtml(s.url)}" target="_blank" rel="noopener noreferrer" class="source-pill" title="${escHtml(s.url)}">🔗 ${escHtml(s.title)} ↗</a>`
+                )
+                .join('')
+            : '<span class="studio-sub">Grounded via search queries above.</span>';
+        bar.hidden = false;
+      };
+
+      // Run AI generation / refinement helper
       const runAiGenerate = async (action, modeOverride) => {
         const statusEl = document.getElementById('ai-status-text');
         const warnBox = document.getElementById('ai-warnings');
@@ -1232,22 +1519,44 @@ const articleCategories = Object.entries(CATEGORY_LABELS).map(([id, labels]) => 
           document.getElementById('ai-en-to-or-btn'),
           document.getElementById('ai-or-to-en-btn'),
           document.getElementById('ai-polish-btn'),
+          document.getElementById('ai-polish-odia-btn'),
+          document.getElementById('ai-strengthen-btn'),
+          document.getElementById('ai-broadcast-kit-btn'),
         ];
         buttons.forEach((b) => { if (b) b.disabled = true; });
         if (statusEl) {
-          statusEl.textContent = 'Generating with AI (this may take 10–25s)...';
+          statusEl.textContent = 'Running Gemini AI engine (10–30s)...';
           statusEl.className = 'admin-msg';
         }
         if (warnBox) warnBox.hidden = true;
 
         try {
           const mode = modeOverride || document.getElementById('ai-mode')?.value || 'bilingual';
+          const selectedCat = document.getElementById('ai-category')?.value || edCat?.value || 'citizen-services';
+          const refUrlsRaw = document.getElementById('ai-ref-urls')?.value || '';
+          const referenceUrls = refUrlsRaw
+            .split(/\r?\n/)
+            .map((l) => l.trim())
+            .filter((l) => /^https:\/\//i.test(l))
+            .slice(0, 3);
+          const enableWebSearch = Boolean(document.getElementById('ai-web-search')?.checked);
+          const thinkingLevel = document.getElementById('ai-thinking-level')?.value || 'medium';
+          const currentSlug = slugify(edSlug?.value || '');
+          const liveUrlEn = currentSlug ? `https://cmodisha.com/en/${edCat?.value || selectedCat}/${currentSlug}/` : 'https://cmodisha.com/';
+          const liveUrlOr = currentSlug ? `https://cmodisha.com/or/${edCat?.value || selectedCat}/${currentSlug}/` : 'https://cmodisha.com/or/';
+
           const payload = {
             action,
             mode,
             topic: document.getElementById('ai-topic')?.value || edEnTitle?.value || edOrTitle?.value || '',
             sourceNotes: document.getElementById('ai-notes')?.value || '',
-            category: document.getElementById('ai-category')?.value || edCat?.value || 'citizen-services',
+            category: selectedCat,
+            enableWebSearch,
+            referenceUrls,
+            thinkingLevel,
+            existingArticles: getRelevantInternalArticles(selectedCat),
+            liveUrlEn,
+            liveUrlOr,
             existingEn: {
               title: edEnTitle?.value || '',
               description: edEnDesc?.value || '',
@@ -1270,8 +1579,46 @@ const articleCategories = Object.entries(CATEGORY_LABELS).map(([id, labels]) => 
             throw new Error(data.error || 'AI generation failed');
           }
 
+          const usedModel = data.modelUsed || data.result?.modelUsed || data.provider || 'AI';
+
+          if (action === 'generate_broadcast_kit' && data.broadcastKit) {
+            const kit = data.broadcastKit;
+            if (kit.emailEn) {
+              document.getElementById('em-en-subject').value = kit.emailEn.subject || '';
+              document.getElementById('em-en-title').value = kit.emailEn.headline || '';
+              document.getElementById('em-en-summary').value = edEnDesc?.value || '';
+              document.getElementById('em-en-body').value = kit.emailEn.body || '';
+              document.getElementById('em-en-cta').value = kit.emailEn.ctaLabel || 'Read Full Guide →';
+              document.getElementById('em-en-url').value = liveUrlEn;
+            }
+            if (kit.emailOr) {
+              document.getElementById('em-or-subject').value = kit.emailOr.subject || '';
+              document.getElementById('em-or-title').value = kit.emailOr.headline || '';
+              document.getElementById('em-or-summary').value = edOrDesc?.value || '';
+              document.getElementById('em-or-body').value = kit.emailOr.body || '';
+              document.getElementById('em-or-cta').value = kit.emailOr.ctaLabel || 'ସମ୍ପୂର୍ଣ୍ଣ ଲେଖା ପଢ଼ନ୍ତୁ →';
+              document.getElementById('em-or-url').value = liveUrlOr;
+            }
+            if (kit.push) {
+              if (pushTitle) pushTitle.value = (kit.push.title || '').slice(0, 120);
+              if (pushBody) pushBody.value = (kit.push.body || '').slice(0, 300);
+              if (pushUrl) pushUrl.value = kit.push.url || liveUrlEn;
+            }
+            renderEmailPreview();
+            updatePushPreview();
+            if (statusEl) {
+              statusEl.textContent = `✓ Broadcast Kit ready (${usedModel})`;
+              statusEl.className = 'admin-msg is-ok';
+            }
+            switchTab('email');
+            showToast(`Broadcast Kit generated via ${usedModel} — populated Email & Push Studios!`);
+            return;
+          }
+
           const r = data.result || {};
-          if (r.slug && edSlug) edSlug.value = r.slug;
+          if (r.slug && edSlug && (!edSlug.value.trim() || action === 'draft_from_topic' || action === 'polish_meta')) {
+            edSlug.value = r.slug;
+          }
           if (r.category && edCat && validCategorySet.has(r.category)) edCat.value = r.category;
           if (Array.isArray(r.tags) && r.tags.length && edTags) edTags.value = r.tags.join(', ');
 
@@ -1288,22 +1635,25 @@ const articleCategories = Object.entries(CATEGORY_LABELS).map(([id, labels]) => 
             if (Array.isArray(r.or.keyTakeaways)) state.orKeyTakeaways = r.or.keyTakeaways;
           }
 
+          renderGroundingSources(data.sources || [], data.searchQueries || []);
           updateEditorMetrics();
-          const usedModel = data.modelUsed || data.result?.modelUsed || data.provider || 'AI';
+
           if (statusEl) {
-            statusEl.textContent = `✓ Generated via ${usedModel}`;
+            const srcNote = Array.isArray(data.sources) && data.sources.length > 0 ? ` · ${data.sources.length} source(s)` : '';
+            statusEl.textContent = `✓ Generated via ${usedModel}${srcNote}`;
             statusEl.className = 'admin-msg is-ok';
           }
           if (Array.isArray(data.warnings) && data.warnings.length > 0 && warnBox) {
             warnBox.innerHTML = data.warnings.map((w) => `<div>⚠ ${escHtml(w)}</div>`).join('');
             warnBox.hidden = false;
           }
-          showToast(`Draft generated via ${usedModel}! Review & save or publish.`);
+          showToast(`Draft updated via ${usedModel}! Review & save or publish.`);
         } catch (err) {
           if (statusEl) {
             statusEl.textContent = err.message || 'AI error';
             statusEl.className = 'admin-msg is-err';
           }
+          showToast(err.message || 'AI generation failed', 'err');
         } finally {
           buttons.forEach((b) => { if (b) b.disabled = false; });
         }
@@ -1313,6 +1663,9 @@ const articleCategories = Object.entries(CATEGORY_LABELS).map(([id, labels]) => 
       document.getElementById('ai-en-to-or-btn')?.addEventListener('click', () => runAiGenerate('translate_pair', 'or'));
       document.getElementById('ai-or-to-en-btn')?.addEventListener('click', () => runAiGenerate('translate_pair', 'en'));
       document.getElementById('ai-polish-btn')?.addEventListener('click', () => runAiGenerate('polish_meta', 'bilingual'));
+      document.getElementById('ai-polish-odia-btn')?.addEventListener('click', () => runAiGenerate('polish_odia', 'or'));
+      document.getElementById('ai-strengthen-btn')?.addEventListener('click', () => runAiGenerate('strengthen_structure', 'bilingual'));
+      document.getElementById('ai-broadcast-kit-btn')?.addEventListener('click', () => runAiGenerate('generate_broadcast_kit', 'bilingual'));
 
       // Reset blank draft
       const resetEditor = () => {
@@ -1334,7 +1687,8 @@ const articleCategories = Object.entries(CATEGORY_LABELS).map(([id, labels]) => 
         if (edOrBody) edOrBody.value = '';
         const ind = document.getElementById('draft-indicator');
         if (ind) ind.textContent = 'New unsaved draft';
-        updateEditorMetrics();
+        clearAutosave();
+        updateEditorMetrics(true);
       };
       document.getElementById('studio-new-btn')?.addEventListener('click', resetEditor);
 
@@ -1364,6 +1718,7 @@ const articleCategories = Object.entries(CATEGORY_LABELS).map(([id, labels]) => 
           const data = await res.json();
           if (!res.ok || !data.ok) throw new Error(data.error || 'Save failed');
           state.currentDraftId = data.id;
+          clearAutosave();
           const ind = document.getElementById('draft-indicator');
           if (ind) ind.textContent = `Saved D1 Draft #${data.id} (${data.draft?.slug || ''})`;
           if (msg) { msg.textContent = `✓ Saved Draft #${data.id}`; msg.className = 'admin-msg is-ok'; }
@@ -1374,29 +1729,57 @@ const articleCategories = Object.entries(CATEGORY_LABELS).map(([id, labels]) => 
         }
       });
 
-      // Publish Live to GitHub
+      // Publish Live to GitHub (with active Pre-Flight gating)
       document.getElementById('studio-publish-btn')?.addEventListener('click', async () => {
-        const slug = slugify(edSlug?.value || '');
-        const category = edCat?.value || '';
-        const hasEn = Boolean((edEnTitle?.value || '').trim() && (edEnBody?.value || '').trim());
-        const hasOr = Boolean((edOrTitle?.value || '').trim() && (edOrBody?.value || '').trim());
-
-        if (!slug || (!hasEn && !hasOr)) {
-          showToast('Provide a valid slug and at least English or Odia title + body.', 'err');
+        const pf = evaluatePreflight();
+        if (pf.blockingErrors.length > 0) {
+          showToast(`Cannot publish yet: ${pf.blockingErrors[0]}`, 'err');
+          const msg = document.getElementById('studio-action-msg');
+          if (msg) {
+            msg.textContent = `✕ Blocked: ${pf.blockingErrors.join(' ')}`;
+            msg.className = 'admin-msg is-err';
+          }
           return;
         }
+
+        const slug = pf.slugVal;
+        const category = pf.catVal;
+        const hasEn = pf.hasEn;
+        const hasOr = pf.hasOr;
 
         const filesPreview = [];
         if (hasEn) filesPreview.push(`<code>src/content/en/${escHtml(category)}/${escHtml(slug)}.md</code>`);
         if (hasOr) filesPreview.push(`<code>src/content/or/${escHtml(category)}/${escHtml(slug)}.md</code>`);
 
+        let allowUnverifiedPlaceholders = false;
+        const warnHtml =
+          pf.confirmWarnings.length > 0
+            ? `<div class="warning-box" style="margin:0.65rem 0;">
+                 <strong>Pre-Flight Warnings:</strong>
+                 <ul style="margin:0.35rem 0 0;padding-left:1.1rem;">${pf.confirmWarnings.map((w) => `<li>${escHtml(w)}</li>`).join('')}</ul>
+                 <label style="display:flex;align-items:center;gap:0.45rem;margin-top:0.55rem;cursor:pointer;">
+                   <input type="checkbox" id="modal-override-warn" />
+                   <span>I have reviewed these warnings and explicitly confirm publishing anyway.</span>
+                 </label>
+               </div>`
+            : '';
+
         const confirmed = await askConfirm(
           'Publish Live to GitHub (main)',
           `<p>This will commit the following file(s) directly to <strong>main</strong> and trigger the Cloudflare Workers production deploy:</p>
-           <ul>${filesPreview.map((f) => `<li>${f}</li>`).join('')}</ul>`,
+           <ul>${filesPreview.map((f) => `<li>${f}</li>`).join('')}</ul>${warnHtml}`,
           '🚀 Commit & Publish'
         );
         if (!confirmed) return;
+
+        if (pf.confirmWarnings.length > 0) {
+          const overrideChecked = Boolean(document.getElementById('modal-override-warn')?.checked);
+          if (!overrideChecked) {
+            showToast('Publish blocked: resolve Pre-Flight warnings or tick explicit confirmation.', 'err');
+            return;
+          }
+          allowUnverifiedPlaceholders = true;
+        }
 
         const msg = document.getElementById('studio-action-msg');
         if (msg) { msg.textContent = 'Committing to GitHub...'; msg.className = 'admin-msg'; }
@@ -1418,6 +1801,7 @@ const articleCategories = Object.entries(CATEGORY_LABELS).map(([id, labels]) => 
               slug,
               category,
               pubDate: edDate?.value || todayIst(),
+              allowUnverifiedPlaceholders,
               en: hasEn
                 ? {
                     title: edEnTitle.value.trim(),
@@ -1441,6 +1825,7 @@ const articleCategories = Object.entries(CATEGORY_LABELS).map(([id, labels]) => 
           const data = await res.json();
           if (!res.ok || !data.ok) throw new Error(data.error || 'Publish failed');
 
+          clearAutosave();
           if (msg) {
             msg.textContent = `✓ Published ${data.committed.length} file(s) to main! Deploy triggered.`;
             msg.className = 'admin-msg is-ok';
@@ -2290,7 +2675,9 @@ const articleCategories = Object.entries(CATEGORY_LABELS).map(([id, labels]) => 
         loadOverview();
         loadDeployStatus();
         loadManifest();
-        updateEditorMetrics();
+        checkAutosaveRecovery();
+        syncWorkspaceLayout();
+        updateEditorMetrics(true);
         renderEmailPreview();
         updatePushPreview();
       };
@@ -2705,11 +3092,122 @@ const articleCategories = Object.entries(CATEGORY_LABELS).map(([id, labels]) => 
     margin-bottom: 0.65rem;
   }
 
+  .autosave-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    padding: 0.7rem 1rem;
+    margin-bottom: 0.95rem;
+    border-radius: 12px;
+    background: var(--primary-soft);
+    border: 1px solid var(--primary);
+    font-size: 0.84rem;
+    color: var(--ink-strong);
+  }
+  .autosave-actions {
+    display: flex;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+  }
+  .ai-side-opts {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+  .sources-bar {
+    margin-top: 0.75rem;
+    padding: 0.65rem 0.85rem;
+    border-radius: 11px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+  }
+  .sources-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+    cursor: pointer;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--ink-strong);
+  }
+  .sources-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.42rem;
+    margin-top: 0.6rem;
+  }
+  .source-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.25rem 0.65rem;
+    border-radius: 999px;
+    background: var(--surface-solid);
+    border: 1px solid var(--border-strong);
+    color: var(--primary);
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-decoration: none;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .source-pill:hover {
+    background: var(--primary-soft);
+    border-color: var(--primary);
+  }
+  .refine-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+    padding: 0.55rem 0.75rem;
+    border-radius: 10px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    margin: 0.35rem 0 0.65rem;
+  }
+  .refine-label {
+    font-size: 0.75rem;
+    font-weight: 800;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-right: 0.2rem;
+  }
+  .md-toolbar-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    flex-wrap: wrap;
+  }
+  .editor-workspace {
+    display: block;
+  }
+  .editor-workspace.is-side-preview {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    gap: 1rem;
+    align-items: start;
+  }
+  .editor-workspace.is-side-preview .preview-wrap {
+    max-height: 700px;
+    overflow-y: auto;
+    position: sticky;
+    top: 86px;
+  }
+
   .preview-wrap {
     border: 1px solid var(--border);
     border-radius: 12px;
     background: var(--surface-solid);
     padding: 1.15rem;
+    min-width: 0;
   }
   .preview-bar {
     display: flex;
@@ -2760,6 +3258,7 @@ const articleCategories = Object.entries(CATEGORY_LABELS).map(([id, labels]) => 
   }
   .pf-pill.is-ok { background: var(--success-soft); color: var(--success); }
   .pf-pill.is-warn { background: var(--accent-soft); color: var(--accent-deep); }
+  .pf-pill.is-err { background: var(--danger-soft); color: var(--danger); }
 
   .studio-footer-actions {
     display: flex;
@@ -2983,6 +3482,14 @@ const articleCategories = Object.entries(CATEGORY_LABELS).map(([id, labels]) => 
     .meta-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .studio-split-2,
     .editor-panes[data-view='split'] { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 900px) {
+    .editor-workspace.is-side-preview {
+      display: block;
+    }
+    .side-preview-toggle {
+      display: none;
+    }
   }
   @media (max-width: 680px) {
     .admin-page { padding: 1.25rem 0 2.5rem; }

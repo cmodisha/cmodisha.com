@@ -547,12 +547,88 @@ function extractJsonObject(raw: string): Record<string, unknown> {
   }
 }
 
+interface AiCallOptions {
+  enableWebSearch?: boolean;
+  hasReferenceUrls?: boolean;
+  thinkingLevel?: 'low' | 'medium' | 'high';
+}
+
+interface AiSourceItem {
+  title: string;
+  url: string;
+}
+
+interface AiCallResult {
+  provider: string;
+  modelUsed: string;
+  data: Record<string, unknown>;
+  sources: AiSourceItem[];
+  searchQueries: string[];
+}
+
+function extractGeminiGrounding(candidate: Record<string, unknown> | undefined): {
+  sources: AiSourceItem[];
+  searchQueries: string[];
+} {
+  const sources: AiSourceItem[] = [];
+  const seenUrls = new Set<string>();
+  const addSource = (title: unknown, uri: unknown) => {
+    const url = typeof uri === 'string' ? uri.trim() : '';
+    if (!url || !isValidHttpsUrl(url) || seenUrls.has(url)) return;
+    seenUrls.add(url);
+    let label = typeof title === 'string' ? title.trim().slice(0, 120) : '';
+    if (!label) {
+      try {
+        label = new URL(url).hostname;
+      } catch {
+        label = url.slice(0, 80);
+      }
+    }
+    sources.push({ title: label, url });
+  };
+
+  const gm = candidate?.groundingMetadata as
+    | {
+        groundingChunks?: Array<{
+          web?: { uri?: string; title?: string };
+          retrievedContext?: { uri?: string; title?: string };
+        }>;
+        webSearchQueries?: unknown[];
+      }
+    | undefined;
+
+  if (Array.isArray(gm?.groundingChunks)) {
+    for (const chunk of gm.groundingChunks) {
+      if (chunk?.web?.uri) addSource(chunk.web.title, chunk.web.uri);
+      if (chunk?.retrievedContext?.uri) addSource(chunk.retrievedContext.title, chunk.retrievedContext.uri);
+    }
+  }
+
+  const ucm = candidate?.urlContextMetadata as
+    | { urlMetadata?: Array<{ retrievedUrl?: string; urlRetrievalStatus?: string }> }
+    | undefined;
+  if (Array.isArray(ucm?.urlMetadata)) {
+    for (const item of ucm.urlMetadata) {
+      if (item?.retrievedUrl) addSource('', item.retrievedUrl);
+    }
+  }
+
+  const searchQueries = Array.isArray(gm?.webSearchQueries)
+    ? gm.webSearchQueries.map((q) => cleanStr(q, 160)).filter(Boolean).slice(0, 10)
+    : [];
+
+  return { sources, searchQueries };
+}
+
 async function callAiProvider(
   env: Env,
   systemPrompt: string,
-  userPrompt: string
-): Promise<{ provider: string; modelUsed: string; data: Record<string, unknown> }> {
+  userPrompt: string,
+  opts: AiCallOptions = {}
+): Promise<AiCallResult> {
   const errors: string[] = [];
+  const thinkingLevel: 'low' | 'medium' | 'high' =
+    opts.thinkingLevel === 'low' || opts.thinkingLevel === 'high' ? opts.thinkingLevel : 'medium';
 
   if (env.GEMINI_API_KEY) {
     const primaryModel = cleanStr(env.GEMINI_MODEL, 80) || 'gemini-4-hydrogen';
@@ -560,46 +636,100 @@ async function callAiProvider(
       new Set([primaryModel, 'gemini-3.8-flash', 'gemini-3.5-flash-lite'])
     );
 
+    const requestedTools: Array<Record<string, unknown>> = [];
+    if (opts.enableWebSearch) requestedTools.push({ google_search: {} });
+    if (opts.hasReferenceUrls) requestedTools.push({ url_context: {} });
+
     for (const model of geminiModels) {
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`;
-      const payload = JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt }] },
-        contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          temperature: 0.45,
-        },
-      });
 
-      // Retry once on transient 429/503 before falling back to the next model
-      for (let attempt = 0; attempt < 2; attempt++) {
-        try {
-          const res = await fetch(endpoint, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: payload,
-          });
-          if (res.ok) {
-            const jsonRes = (await res.json()) as {
-              candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-            };
-            const text = jsonRes.candidates?.[0]?.content?.parts?.[0]?.text || '';
-            if (text) {
-              return { provider: 'gemini', modelUsed: model, data: extractJsonObject(text) };
+      // Attempt configurations in order so tools + JSON mode never break fallback models
+      const strategies: Array<{ useTools: boolean; useJsonMime: boolean; useThinking: boolean }> =
+        requestedTools.length > 0
+          ? [
+              { useTools: true, useJsonMime: true, useThinking: true },
+              { useTools: true, useJsonMime: false, useThinking: true },
+              { useTools: false, useJsonMime: true, useThinking: true },
+              { useTools: false, useJsonMime: true, useThinking: false },
+            ]
+          : [
+              { useTools: false, useJsonMime: true, useThinking: true },
+              { useTools: false, useJsonMime: true, useThinking: false },
+            ];
+
+      let advanceToNextModel = false;
+      for (const strat of strategies) {
+        if (advanceToNextModel) break;
+
+        const generationConfig: Record<string, unknown> = {
+          temperature: 0.45,
+        };
+        if (strat.useJsonMime) {
+          generationConfig.responseMimeType = 'application/json';
+        }
+        if (strat.useThinking) {
+          generationConfig.thinkingConfig = { thinkingLevel };
+        }
+
+        const reqBody: Record<string, unknown> = {
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+          generationConfig,
+        };
+        if (strat.useTools && requestedTools.length > 0) {
+          reqBody.tools = requestedTools;
+        }
+
+        const payload = JSON.stringify(reqBody);
+
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            const res = await fetch(endpoint, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: payload,
+            });
+            if (res.ok) {
+              const jsonRes = (await res.json()) as {
+                candidates?: Array<Record<string, unknown>>;
+              };
+              const cand = jsonRes.candidates?.[0];
+              const parts = (cand?.content as { parts?: Array<{ text?: string }> } | undefined)?.parts || [];
+              const text = parts.map((p) => p?.text || '').join('').trim();
+              if (text) {
+                const parsed = extractJsonObject(text);
+                const { sources, searchQueries } = extractGeminiGrounding(cand);
+                return {
+                  provider: 'gemini',
+                  modelUsed: model,
+                  data: parsed,
+                  sources,
+                  searchQueries,
+                };
+              }
+              errors.push(`${model}: empty text`);
+              break;
             }
-            errors.push(`${model}: empty text`);
+
+            const errTxt = await res.text().catch(() => '');
+            errors.push(`${model} (${res.status}): ${errTxt.slice(0, 140)}`);
+
+            if ((res.status === 429 || res.status === 503) && attempt === 0) {
+              await new Promise((r) => setTimeout(r, 500));
+              continue;
+            }
+            // If 400 (e.g., tools + JSON mode or thinkingConfig unsupported), try next strategy on same model
+            if (res.status === 400) {
+              break;
+            }
+            // For 404 / 429 / 503 / 5xx, advance directly to next fallback model
+            advanceToNextModel = true;
+            break;
+          } catch (e) {
+            errors.push(`${model} exception: ${String(e)}`);
+            advanceToNextModel = true;
             break;
           }
-          const errTxt = await res.text().catch(() => '');
-          errors.push(`${model} (${res.status}): ${errTxt.slice(0, 140)}`);
-          if ((res.status === 429 || res.status === 503) && attempt === 0) {
-            await new Promise((r) => setTimeout(r, 500));
-            continue;
-          }
-          break;
-        } catch (e) {
-          errors.push(`${model} exception: ${String(e)}`);
-          break;
         }
       }
     }
@@ -632,7 +762,13 @@ async function callAiProvider(
         };
         const text = jsonRes.choices?.[0]?.message?.content || '';
         if (text) {
-          return { provider: 'openrouter', modelUsed: `openrouter:${orModel}`, data: extractJsonObject(text) };
+          return {
+            provider: 'openrouter',
+            modelUsed: `openrouter:${orModel}`,
+            data: extractJsonObject(text),
+            sources: [],
+            searchQueries: [],
+          };
         }
         errors.push('OpenRouter returned empty text');
       } else {
@@ -669,7 +805,13 @@ async function callAiProvider(
         };
         const text = jsonRes.choices?.[0]?.message?.content || '';
         if (text) {
-          return { provider: 'groq', modelUsed: `groq:${groqModel}`, data: extractJsonObject(text) };
+          return {
+            provider: 'groq',
+            modelUsed: `groq:${groqModel}`,
+            data: extractJsonObject(text),
+            sources: [],
+            searchQueries: [],
+          };
         }
         errors.push('Groq returned empty text');
       } else {
@@ -1366,6 +1508,12 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
       topic?: unknown;
       sourceNotes?: unknown;
       category?: unknown;
+      enableWebSearch?: unknown;
+      referenceUrls?: unknown;
+      thinkingLevel?: unknown;
+      existingArticles?: unknown;
+      liveUrlEn?: unknown;
+      liveUrlOr?: unknown;
       existingEn?: { title?: unknown; description?: unknown; body?: unknown };
       existingOr?: { title?: unknown; description?: unknown; body?: unknown };
     }>(request);
@@ -1373,7 +1521,15 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
 
     const action = cleanStr(body.action, 40) || 'draft_from_topic';
     const mode = cleanStr(body.mode, 20) || 'bilingual';
-    if (!['draft_from_topic', 'translate_pair', 'polish_meta'].includes(action)) {
+    const allowedActions = [
+      'draft_from_topic',
+      'translate_pair',
+      'polish_meta',
+      'polish_odia',
+      'strengthen_structure',
+      'generate_broadcast_kit',
+    ];
+    if (!allowedActions.includes(action)) {
       return json({ ok: false, error: 'Invalid AI action.' }, 400);
     }
     if (!['en', 'or', 'bilingual'].includes(mode)) {
@@ -1383,31 +1539,93 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
     const topic = cleanStr(body.topic, 300);
     const sourceNotes = cleanStr(body.sourceNotes, 8000);
     const category = cleanStr(body.category, 60);
+    const thinkingRaw = cleanStr(body.thinkingLevel, 16);
+    const thinkingLevel: 'low' | 'medium' | 'high' =
+      thinkingRaw === 'low' || thinkingRaw === 'high' ? thinkingRaw : 'medium';
+
+    const enableWebSearch =
+      typeof body.enableWebSearch === 'boolean'
+        ? body.enableWebSearch
+        : action === 'draft_from_topic';
+
+    const referenceUrls: string[] = Array.isArray(body.referenceUrls)
+      ? body.referenceUrls
+          .map((u) => cleanStr(u, 400))
+          .filter((u) => isValidHttpsUrl(u))
+          .slice(0, 3)
+      : [];
+
+    const existingArticles: Array<{ title: string; url: string; lang: string; category?: string }> =
+      Array.isArray(body.existingArticles)
+        ? body.existingArticles
+            .slice(0, 18)
+            .map((item) => {
+              const obj = item && typeof item === 'object' ? (item as Record<string, unknown>) : {};
+              const title = cleanStr(obj.title, 160);
+              const rawUrl = cleanStr(obj.url, 260);
+              const lang = obj.lang === 'or' ? 'or' : 'en';
+              const cat = cleanStr(obj.category, 50);
+              if (!title || !rawUrl) return null;
+              let relUrl = rawUrl;
+              try {
+                if (rawUrl.startsWith('http')) {
+                  relUrl = new URL(rawUrl).pathname;
+                }
+              } catch {
+                // keep as-is
+              }
+              return { title, url: relUrl, lang, ...(cat ? { category: cat } : {}) };
+            })
+            .filter((x): x is { title: string; url: string; lang: string; category?: string } => Boolean(x))
+        : [];
+
     const existingEn = {
       title: cleanStr(body.existingEn?.title, 220),
       description: cleanStr(body.existingEn?.description, 320),
-      body: cleanStr(body.existingEn?.body, 25000),
+      body: cleanStr(body.existingEn?.body, 28000),
     };
     const existingOr = {
       title: cleanStr(body.existingOr?.title, 220),
       description: cleanStr(body.existingOr?.description, 320),
-      body: cleanStr(body.existingOr?.body, 25000),
+      body: cleanStr(body.existingOr?.body, 28000),
     };
 
+    const internalLinksBlock =
+      existingArticles.length > 0
+        ? [
+            '\nRELEVANT EXISTING cmodisha.com ARTICLES FOR INTERNAL LINKING (weave 2–3 contextually relevant Markdown links matching language — /en/... for English, /or/... for Odia — never invent other internal URLs):',
+            ...existingArticles.map(
+              (a) => `- [${a.lang.toUpperCase()}${a.category ? ` · ${a.category}` : ''}] ${a.title} -> ${a.url}`
+            ),
+          ].join('\n')
+        : '';
+
+    const referenceUrlsBlock =
+      referenceUrls.length > 0
+        ? [
+            '\nOFFICIAL REFERENCE URLS TO READ AND GROUND FACTS FROM (use url_context tool on these exact URLs):',
+            ...referenceUrls.map((u, i) => `${i + 1}. ${u}`),
+          ].join('\n')
+        : '';
+
+    let systemPrompt = buildAiSystemPrompt();
     let userPrompt = '';
+
     if (action === 'draft_from_topic') {
-      if (!topic && !sourceNotes) {
-        return json({ ok: false, error: 'Please provide a topic or source notes.' }, 400);
+      if (!topic && !sourceNotes && referenceUrls.length === 0) {
+        return json({ ok: false, error: 'Please provide a topic, source notes, or reference URLs.' }, 400);
       }
       userPrompt = [
-        `Action: Draft a full cmodisha.com article.`,
+        `Action: Draft a complete, fact-grounded cmodisha.com citizen article.`,
         `Output Mode: ${mode} (${mode === 'bilingual' ? 'return BOTH "en" and "or" objects' : mode === 'en' ? 'return "en" object' : 'return "or" object'}).`,
-        `Topic / Headline: ${topic || '(derive from notes)'}`,
+        `Topic / Headline: ${topic || '(derive from source notes and reference URLs)'}`,
         category && ARTICLE_CATEGORY_SET.has(category)
           ? `Preferred Category: ${category}`
           : `Category: Choose the best matching category from ${ARTICLE_CATEGORIES.join(', ')}`,
         sourceNotes ? `\nSource Notes & Verified Facts:\n${sourceNotes}` : '',
-        `\nFollow the exact cmodisha.com house blueprint (intro, At-a-Glance table, Overview/Benefits, Eligibility & Exclusions, Documents Checklist, Step-by-Step Guide, Official Portals & Helplines, and FAQs). Never invent fake URLs—mark unverified links as [VERIFY_OFFICIAL_URL].`,
+        referenceUrlsBlock,
+        internalLinksBlock,
+        `\nFollow the exact cmodisha.com house blueprint (intro, At-a-Glance table, Overview/Benefits, Eligibility & Exclusions, Documents Checklist, Step-by-Step Guide, Official Portals & Helplines, and FAQs). Never invent fake URLs—mark unverified external links as [VERIFY_OFFICIAL_URL].`,
       ].join('\n');
     } else if (action === 'translate_pair') {
       const target = mode === 'or' ? 'or' : 'en';
@@ -1428,9 +1646,82 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
         `\nSource Title: ${source.title}`,
         `Source Summary: ${source.description}`,
         `Source Body:\n${source.body}`,
+        internalLinksBlock,
         `\nReturn strict JSON with slug, category, tags, and the "${target}" object.`,
       ].join('\n');
+    } else if (action === 'polish_odia') {
+      if (!existingOr.title && !existingOr.body) {
+        return json({ ok: false, error: 'Existing Odia article content is required to polish Odia fluency.' }, 400);
+      }
+      userPrompt = [
+        `Action: Polish the Odia (ଓଡ଼ିଆ) fluency, idiomatic naturalness, clarity, and household readability of this cmodisha.com article.`,
+        `Keep ALL verified URLs, helpline numbers, scheme figures, Markdown tables, and FAQ formatting 100% intact. Fix awkward literal English calques into crisp, respectful contemporary Odia.`,
+        `\nCurrent Odia Title: ${existingOr.title}`,
+        `Current Odia Description: ${existingOr.description}`,
+        `Current Odia Body:\n${existingOr.body}`,
+        internalLinksBlock,
+        `\nReturn strict JSON with slug, category, tags, and the improved "or" object ({ title, description, keyTakeaways, body }).`,
+      ].join('\n');
+    } else if (action === 'strengthen_structure') {
+      if (!existingEn.body && !existingOr.body) {
+        return json({ ok: false, error: 'Existing article body is required to strengthen structure.' }, 400);
+      }
+      const targetMode = existingEn.body && existingOr.body ? 'bilingual' : existingEn.body ? 'en' : 'or';
+      userPrompt = [
+        `Action: Strengthen the Markdown structure of this cmodisha.com article (${targetMode}).`,
+        `Ensure it has: (1) a clear Quick Facts At-a-Glance Markdown table (valid GFM pipe table), (2) clean numbered ## sections (Overview/Benefits, Eligibility & Exclusions, Documents Checklist, Step-by-Step Guide, Official Portals & Helplines), (3) 2–3 relevant internal Markdown links from the existing site list below (matching language), and (4) a crisp ## 7. Frequently Asked Questions (FAQ) section formatted as "- **Question?**\\n  Answer".`,
+        `Preserve all verified facts and URLs; mark any uncertain external URL as [VERIFY_OFFICIAL_URL].`,
+        existingEn.body
+          ? `\nExisting English:\nTitle: ${existingEn.title}\nDescription: ${existingEn.description}\nBody:\n${existingEn.body}`
+          : '',
+        existingOr.body
+          ? `\nExisting Odia:\nTitle: ${existingOr.title}\nDescription: ${existingOr.description}\nBody:\n${existingOr.body}`
+          : '',
+        referenceUrlsBlock,
+        internalLinksBlock,
+        `\nReturn strict JSON with slug, category, tags, and the upgraded ${targetMode === 'bilingual' ? '"en" and "or"' : `"${targetMode}"`} object(s).`,
+      ].join('\n');
+    } else if (action === 'generate_broadcast_kit') {
+      if (!existingEn.title && !existingOr.title && !existingEn.body && !existingOr.body) {
+        return json({ ok: false, error: 'Article content is required to generate a Broadcast Kit.' }, 400);
+      }
+      const liveUrlEn = cleanStr(body.liveUrlEn, 300) || 'https://cmodisha.com/';
+      const liveUrlOr = cleanStr(body.liveUrlOr, 300) || 'https://cmodisha.com/or/';
+      systemPrompt = `You are the audience editor for Common Man Odisha (cmodisha.com), an independent bilingual (English & Odia) citizen awareness platform.
+NEVER use the prohibited words "${FORBIDDEN_TERM_1}" or "${FORBIDDEN_TERM_2}".
+Return STRICT valid JSON only (no markdown code fences) matching:
+{
+  "emailEn": {
+    "subject": "Crisp English email subject (<= 75 chars)",
+    "headline": "Clear English email headline",
+    "body": "2 short, practical citizen-focused paragraphs highlighting why this guide helps Odisha households",
+    "ctaLabel": "Read Full Guide →"
+  },
+  "emailOr": {
+    "subject": "Natural Odia email subject (<= 85 chars)",
+    "headline": "Clear Odia email headline",
+    "body": "2 short, warm, idiomatic Odia paragraphs explaining key benefits and steps",
+    "ctaLabel": "ସମ୍ପୂର୍ଣ୍ଣ ଲେଖା ପଢ଼ନ୍ତୁ →"
+  },
+  "push": {
+    "title": "Urgent/clear push title strictly <= 90 chars",
+    "body": "Actionable push notification summary strictly <= 180 chars",
+    "url": "${liveUrlEn}"
+  }
+}`;
+      userPrompt = [
+        `Generate a ready-to-send Bilingual Email + Web Push Broadcast Kit for this Common Man Odisha article:`,
+        `Live English URL: ${liveUrlEn}`,
+        `Live Odia URL: ${liveUrlOr}`,
+        existingEn.title || existingEn.body
+          ? `\nEnglish Article:\nTitle: ${existingEn.title}\nSummary: ${existingEn.description}\nExcerpt:\n${existingEn.body.slice(0, 4000)}`
+          : '',
+        existingOr.title || existingOr.body
+          ? `\nOdia Article:\nTitle: ${existingOr.title}\nSummary: ${existingOr.description}\nExcerpt:\n${existingOr.body.slice(0, 4000)}`
+          : '',
+      ].join('\n');
     } else {
+      // polish_meta
       userPrompt = [
         `Action: Polish SEO title, description (<= 260 chars), slug, category, tags, and keyTakeaways for this article without losing factual accuracy.`,
         `Mode: ${mode}`,
@@ -1444,7 +1735,54 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
     }
 
     try {
-      const { provider, modelUsed, data } = await callAiProvider(env, buildAiSystemPrompt(), userPrompt);
+      const useSearch =
+        enableWebSearch && action !== 'generate_broadcast_kit' && action !== 'polish_odia' && action !== 'polish_meta';
+      const { provider, modelUsed, data, sources, searchQueries } = await callAiProvider(
+        env,
+        systemPrompt,
+        userPrompt,
+        {
+          enableWebSearch: useSearch,
+          hasReferenceUrls: referenceUrls.length > 0 && action !== 'generate_broadcast_kit',
+          thinkingLevel,
+        }
+      );
+
+      if (action === 'generate_broadcast_kit') {
+        const parseEmailKit = (raw: unknown, fallbackCta: string) => {
+          const obj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+          return {
+            subject: cleanStr(obj.subject, 160),
+            headline: cleanStr(obj.headline ?? obj.title, 200),
+            body: cleanStr(obj.body, 4000),
+            ctaLabel: cleanStr(obj.ctaLabel, 80) || fallbackCta,
+          };
+        };
+        const rawPush =
+          data.push && typeof data.push === 'object' ? (data.push as Record<string, unknown>) : {};
+        const broadcastKit = {
+          emailEn: parseEmailKit(data.emailEn, 'Read Full Guide →'),
+          emailOr: parseEmailKit(data.emailOr, 'ସମ୍ପୂର୍ଣ୍ଣ ଲେଖା ପଢ଼ନ୍ତୁ →'),
+          push: {
+            title: cleanStr(rawPush.title, 120),
+            body: cleanStr(rawPush.body, 260),
+            url: cleanStr(rawPush.url, 300) || cleanStr(body.liveUrlEn, 300) || '/',
+          },
+        };
+        const kitText = JSON.stringify(broadcastKit);
+        const guardrailWarnings = checkGuardrails(kitText);
+        return json({
+          ok: true,
+          action,
+          provider,
+          modelUsed,
+          broadcastKit,
+          sources,
+          searchQueries,
+          warnings: guardrailWarnings,
+        });
+      }
+
       const rawCat = cleanStr(data.category, 60);
       const safeCategory = ARTICLE_CATEGORY_SET.has(rawCat)
         ? rawCat
@@ -1487,6 +1825,7 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
 
       return json({
         ok: true,
+        action,
         provider,
         modelUsed,
         slug: safeSlug,
@@ -1494,6 +1833,8 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
         tags,
         ...(enPart ? { en: enPart } : {}),
         ...(orPart ? { or: orPart } : {}),
+        sources,
+        searchQueries,
         result: {
           slug: safeSlug,
           category: safeCategory,
