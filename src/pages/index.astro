@@ -25,7 +25,7 @@ const totalPosts = enPosts.length + orPosts.length;
 const showExactCount = totalPosts >= 10;
 
 const detectedCategories = Array.from(
-  new Set([...enPosts, ...orPosts].map((p) => p.data.category).filter(Boolean))
+  new Set(enPosts.map((p) => p.data.category).filter(Boolean))
 );
 
 const janaSunaniEn = enPosts.find((p) => p.id.includes('jana-sunani')) ?? enPosts[0];
@@ -206,7 +206,7 @@ const jsonLd = {
       </div>
     </section>
 
-    <!-- 2. Featured Essay Spotlight + Latest Creative Writings & Citizen Guides (#writings) -->
+    <!-- 2. Featured Essay Spotlight + Latest English Writings & Citizen Guides (#writings) -->
     <section id="writings" class="section">
       <div class="container">
         <div class="sec-head">
@@ -215,108 +215,65 @@ const jsonLd = {
             <h2 class="serif">Featured Reading &amp; Latest Writings</h2>
             <p>
               Thoughtful reflections on Odisha society alongside verified step-by-step public guides
-              in English and Odia.
+              in English.
             </p>
           </div>
           <div class="archive-links">
-            <a href="/en/articles/" class="btn btn-ghost">All English →</a>
-            <a href="/or/articles/" class="btn btn-ghost odia">ସମସ୍ତ ଓଡ଼ିଆ →</a>
+            <a href="/en/articles/" class="btn btn-primary">All English ({enPosts.length}) →</a>
+            <a href="/or/articles/" class="btn btn-ghost odia">ଓଡ଼ିଆ ସଂଗ୍ରହ →</a>
           </div>
         </div>
 
         <!-- Client-side Category Filter Pills -->
-        <div class="filter-bar" role="group" aria-label="Filter articles by category">
+        <div class="filter-bar" role="group" aria-label="Filter English articles by category">
           <button type="button" class="filter-pill active" data-cat-filter="all" aria-pressed="true">
-            All / ସମସ୍ତ
+            All ({enPosts.length})
           </button>
           {detectedCategories.map((cat) => (
             <button type="button" class="filter-pill" data-cat-filter={cat} aria-pressed="false">
-              <span class="only-en">{formatCategory(cat, 'en')}</span>
-              <span class="only-en only-or" aria-hidden="true"> · </span>
-              <span class="odia only-or">{formatCategory(cat, 'or')}</span>
+              {formatCategory(cat, 'en')}
             </button>
           ))}
         </div>
 
-        <div class="writings-grid">
-          <!-- English Panel -->
-          <div class="panel only-en" data-lang-panel="en">
-            <div class="panel-head">
-              <h3 class="serif">English Essays &amp; Guides</h3>
-              <a href="/en/articles/" class="panel-all-link">Browse all →</a>
-            </div>
-
-            <div class="post-list">
-              {enPosts.map((post, idx) => {
-                const summary = getPostSummary(post);
-                const readMin = getReadingMinutes(post);
-                const dateLabel = formatPostDate(getPostTimestamp(post), 'en');
-                const isLead = idx === 0;
-                return (
-                  <a
-                    href={getPostHref('en', post)}
-                    class={`post-item ${isLead ? 'post-featured' : ''}`}
-                    data-post-cat={post.data.category}
-                  >
-                    {isLead && <span class="lead-badge">★ Lead Reading</span>}
-                    <div class="post-meta-top">
-                      <span class="post-cat">{formatCategory(post.data.category, 'en')}</span>
-                      <span class="post-stats">
-                        {readMin} min read{dateLabel ? ` · ${dateLabel}` : ''}
-                      </span>
-                    </div>
-                    <div class={`post-title ${isLead ? 'serif lead-title' : ''}`}>
-                      {post.data.title || post.id}
-                    </div>
-                    {summary && <p class="post-desc">{summary}</p>}
-                    {isLead && <span class="lead-cta">Read Full Guide →</span>}
-                  </a>
-                );
-              })}
-              <div class="empty-filter" data-empty-panel="en">
-                No English articles in this category yet. Check back soon!
-              </div>
-            </div>
+        <div class="panel" data-lang-panel="en">
+          <div class="panel-head">
+            <h3 class="serif">English Essays &amp; Guides</h3>
+            <a href="/en/articles/" class="panel-all-link">Browse all →</a>
           </div>
 
-          <!-- Odia Panel -->
-          <div class="panel only-or" data-lang-panel="or">
-            <div class="panel-head">
-              <h3 class="odia">ଓଡ଼ିଆ ଆଲେଖ୍ୟ ଓ ମାର୍ଗଦର୍ଶିକା</h3>
-              <a href="/or/articles/" class="panel-all-link odia">ସମସ୍ତ ଦେଖନ୍ତୁ →</a>
-            </div>
-
-            <div class="post-list">
-              {orPosts.map((post, idx) => {
-                const summary = getPostSummary(post);
-                const readMin = getReadingMinutes(post);
-                const dateLabel = formatPostDate(getPostTimestamp(post), 'or');
-                const isLead = idx === 0;
-                return (
-                  <a
-                    href={getPostHref('or', post)}
-                    class={`post-item odia ${isLead ? 'post-featured' : ''}`}
-                    data-post-cat={post.data.category}
-                  >
-                    {isLead && <span class="lead-badge">★ ମୁଖ୍ୟ ଆଲେଖ୍ୟ</span>}
-                    <div class="post-meta-top">
-                      <span class="post-cat">{formatCategory(post.data.category, 'or')}</span>
-                      <span class="post-stats">
-                        {readMin} ମିନିଟ୍ ପଠନ{dateLabel ? ` · ${dateLabel}` : ''}
-                      </span>
-                    </div>
-                    <div class={`post-title ${isLead ? 'lead-title' : ''}`}>
-                      {post.data.title || post.id}
-                    </div>
-                    {summary && <p class="post-desc">{summary}</p>}
-                    {isLead && <span class="lead-cta">ସମ୍ପୂର୍ଣ୍ଣ ପଢ଼ନ୍ତୁ →</span>}
-                  </a>
-                );
-              })}
-              <div class="empty-filter odia" data-empty-panel="or">
-                ଏହି ବିଭାଗରେ ବର୍ତ୍ତମାନ କୌଣସି ଓଡ଼ିଆ ଆଲେଖ୍ୟ ନାହିଁ। ଶୀଘ୍ର ପ୍ରକାଶିତ ହେବ।
-              </div>
-            </div>
+          <div class="en-post-grid">
+            {enPosts.map((post, idx) => {
+              const summary = getPostSummary(post);
+              const readMin = getReadingMinutes(post);
+              const dateLabel = formatPostDate(getPostTimestamp(post), 'en');
+              const isLead = idx === 0;
+              return (
+                <a
+                  href={getPostHref('en', post)}
+                  class={`post-item ${isLead ? 'post-featured' : ''}`}
+                  data-post-cat={post.data.category}
+                >
+                  {isLead && <span class="lead-badge">★ Lead Reading</span>}
+                  <div class="post-meta-top">
+                    <span class="post-cat">{formatCategory(post.data.category, 'en')}</span>
+                    <span class="post-stats">
+                      {readMin} min read{dateLabel ? ` · ${dateLabel}` : ''}
+                    </span>
+                  </div>
+                  <div class={`post-title ${isLead ? 'serif lead-title' : ''}`}>
+                    {post.data.title || post.id}
+                  </div>
+                  {summary && <p class="post-desc">{summary}</p>}
+                  <span class={isLead ? 'lead-cta' : 'item-cta'}>
+                    {isLead ? 'Read Full Guide →' : 'Read Article →'}
+                  </span>
+                </a>
+              );
+            })}
+          </div>
+          <div class="empty-filter" data-empty-panel="en">
+            No English articles in this category yet. Check back soon!
           </div>
         </div>
       </div>
@@ -706,7 +663,7 @@ const jsonLd = {
       /* Client-Side Category Filter Pills */
       const catButtons = document.querySelectorAll('[data-cat-filter]');
       const postItems = document.querySelectorAll('[data-post-cat]');
-      const panels = document.querySelectorAll('[data-lang-panel]');
+      const emptyEl = document.querySelector('[data-empty-panel="en"]');
 
       const applyCategory = (cat) => {
         catButtons.forEach((btn) => {
@@ -715,21 +672,14 @@ const jsonLd = {
           btn.setAttribute('aria-pressed', String(active));
         });
 
+        let visible = 0;
         postItems.forEach((item) => {
           const match = cat === 'all' || item.getAttribute('data-post-cat') === cat;
           item.style.display = match ? '' : 'none';
+          if (match) visible++;
         });
 
-        panels.forEach((panel) => {
-          const lang = panel.getAttribute('data-lang-panel');
-          const items = panel.querySelectorAll('[data-post-cat]');
-          let visible = 0;
-          items.forEach((it) => {
-            if (it.style.display !== 'none') visible++;
-          });
-          const emptyEl = panel.querySelector(`[data-empty-panel="${lang}"]`);
-          if (emptyEl) emptyEl.style.display = visible === 0 ? 'block' : 'none';
-        });
+        if (emptyEl) emptyEl.style.display = visible === 0 ? 'block' : 'none';
       };
 
       catButtons.forEach((btn) => {
@@ -965,11 +915,6 @@ const jsonLd = {
     gap: 0.5rem;
     flex-wrap: wrap;
   }
-  .writings-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
-    gap: 1.4rem;
-  }
   .panel {
     background: var(--surface);
     border: 1px solid var(--border);
@@ -1001,14 +946,15 @@ const jsonLd = {
   .panel-all-link:hover {
     text-decoration: underline;
   }
-  .post-list {
-    display: flex;
-    flex-direction: column;
-    gap: 0.95rem;
+  .en-post-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
   }
   .post-item {
-    display: block;
-    padding: 1.05rem 1.1rem;
+    display: flex;
+    flex-direction: column;
+    padding: 1.05rem 1.15rem;
     border-radius: 13px;
     border: 1px solid var(--border);
     background: var(--surface-solid);
@@ -1021,13 +967,15 @@ const jsonLd = {
     transform: translateY(-1px);
   }
   .post-featured {
+    grid-column: 1 / -1;
     border-left: 4px solid var(--accent);
     background: linear-gradient(135deg, var(--surface-solid) 65%, var(--primary-soft));
-    padding: 1.25rem 1.3rem;
+    padding: 1.3rem 1.4rem;
     box-shadow: var(--shadow-sm);
   }
   .lead-badge {
     display: inline-block;
+    align-self: flex-start;
     font-size: 0.69rem;
     font-weight: 800;
     text-transform: uppercase;
@@ -1066,7 +1014,7 @@ const jsonLd = {
     color: var(--ink-strong);
   }
   .lead-title {
-    font-size: clamp(1.16rem, 2vw, 1.32rem);
+    font-size: clamp(1.18rem, 2vw, 1.38rem);
     line-height: 1.32;
   }
   .post-desc {
@@ -1074,11 +1022,16 @@ const jsonLd = {
     font-size: 0.88rem;
     color: var(--muted);
   }
-  .lead-cta {
+  .lead-cta,
+  .item-cta {
     display: inline-block;
-    margin-top: 0.75rem;
+    margin-top: auto;
+    padding-top: 0.75rem;
     font-size: 0.82rem;
     font-weight: 800;
+    color: var(--primary);
+  }
+  .lead-cta {
     color: var(--accent-deep);
   }
   .empty-filter {
@@ -1089,6 +1042,7 @@ const jsonLd = {
     color: var(--muted);
     font-size: 0.88rem;
     text-align: center;
+    margin-top: 0.8rem;
   }
 
   /* Reflection of the Week Literary Band */
@@ -1649,7 +1603,8 @@ const jsonLd = {
     .hero-inner {
       grid-template-columns: 1fr;
     }
-    .gh-grid {
+    .gh-grid,
+    .en-post-grid {
       grid-template-columns: 1fr;
     }
   }
