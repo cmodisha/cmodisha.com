@@ -13,7 +13,6 @@ interface Props {
   ogType?: 'website' | 'article';
   jsonLd?: Record<string, unknown> | Record<string, unknown>[];
   includePagefind?: boolean;
-  showLangSwitcher?: boolean;
   initialBodyLang?: 'all' | 'en' | 'or';
   altHrefLang?: { lang: 'en' | 'or'; href: string };
   alternateLangUrl?: string;
@@ -28,7 +27,6 @@ const {
   ogType = 'website',
   jsonLd,
   includePagefind = false,
-  showLangSwitcher = false,
   initialBodyLang = 'all',
   altHrefLang,
   alternateLangUrl,
@@ -233,20 +231,6 @@ const isOrActive = lang === 'or';
           </nav>
 
           <div class="header-controls">
-            {showLangSwitcher && (
-              <div class="lang-switch" role="group" aria-label="Language filter">
-                <button type="button" class="lang-btn active" data-set-lang="all" aria-pressed="true">
-                  Both / ଉଭୟ
-                </button>
-                <button type="button" class="lang-btn" data-set-lang="en" aria-pressed="false">
-                  English
-                </button>
-                <button type="button" class="lang-btn odia" data-set-lang="or" aria-pressed="false">
-                  ଓଡ଼ିଆ
-                </button>
-              </div>
-            )}
-
             <PushNotifyButton lang={lang} variant="header" />
 
             <div class="site-lang-switch site-lang-switch-desktop" role="group" aria-label="Switch site language">
@@ -424,33 +408,7 @@ const isOrActive = lang === 'or';
           syncThemeIcon();
         });
 
-        /* 3. Bilingual Filter Toggle + documentElement.lang Sync */
-        const langButtons = document.querySelectorAll('[data-set-lang]');
-        if (langButtons.length > 0) {
-          const applyLang = (lang) => {
-            const valid = lang === 'en' || lang === 'or' ? lang : 'all';
-            document.body.setAttribute('data-lang', valid);
-            document.documentElement.lang = valid === 'or' ? 'or' : 'en';
-            langButtons.forEach((btn) => {
-              const active = btn.getAttribute('data-set-lang') === valid;
-              btn.classList.toggle('active', active);
-              btn.setAttribute('aria-pressed', String(active));
-            });
-          };
-          try {
-            const savedLang = localStorage.getItem('cmodisha-lang');
-            if (savedLang) applyLang(savedLang);
-          } catch (_) {}
-          langButtons.forEach((btn) => {
-            btn.addEventListener('click', () => {
-              const lang = btn.getAttribute('data-set-lang') || 'all';
-              applyLang(lang);
-              try { localStorage.setItem('cmodisha-lang', lang); } catch (_) {}
-            });
-          });
-        }
-
-        /* 4. Universal Copy Helper (ShareBar & Copy Buttons) */
+        /* 3. Universal Copy Helper (ShareBar & Copy Buttons) */
         const copyText = async (text) => {
           if (navigator.clipboard && navigator.clipboard.writeText) {
             try {
@@ -798,21 +756,22 @@ const isOrActive = lang === 'or';
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.75rem 1rem;
-    padding: 0.62rem 0;
-    flex-wrap: wrap;
+    gap: 0.65rem;
+    padding: 0.58rem 0;
+    flex-wrap: nowrap;
   }
   .brand {
     display: flex;
     align-items: center;
-    gap: 0.68rem;
+    gap: 0.58rem;
     text-decoration: none;
     min-width: 0;
+    flex-shrink: 0;
   }
   .brand-mark {
-    width: 44px;
-    height: 44px;
-    border-radius: 12px;
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
     background: linear-gradient(135deg, #fffdf8, #f4eee1);
     border: 2px solid #d97706;
     display: grid;
@@ -832,13 +791,16 @@ const isOrActive = lang === 'or';
   }
   .brand-name {
     font-weight: 800;
-    font-size: 1.02rem;
+    font-size: 0.96rem;
     line-height: 1.15;
     color: var(--ink-strong);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .brand-sub {
-    font-size: 0.79rem;
-    line-height: 1.48;
+    font-size: 0.74rem;
+    line-height: 1.42;
     color: var(--muted);
     white-space: nowrap;
     overflow: hidden;
@@ -847,16 +809,20 @@ const isOrActive = lang === 'or';
   .nav-links {
     display: flex;
     align-items: center;
-    gap: 0.15rem;
-    flex-wrap: wrap;
+    gap: 0.08rem;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+    min-width: 0;
   }
   .nav-links a {
     text-decoration: none;
     color: var(--muted);
-    font-size: 0.83rem;
+    font-size: 0.79rem;
     font-weight: 600;
-    padding: 0.38rem 0.62rem;
-    border-radius: 9px;
+    padding: 0.34rem 0.46rem;
+    border-radius: 8px;
+    white-space: nowrap;
+    flex-shrink: 0;
     transition: background 0.15s ease, color 0.15s ease;
   }
   .nav-links a:hover {
@@ -866,60 +832,31 @@ const isOrActive = lang === 'or';
   .header-controls {
     display: flex;
     align-items: center;
-    gap: 0.45rem;
-    flex-wrap: wrap;
-  }
-  .lang-switch {
-    display: inline-flex;
-    gap: 0.15rem;
-    background: var(--bg-elevated);
-    border: 1px solid var(--border);
-    padding: 0.18rem;
-    border-radius: 999px;
-  }
-  .lang-btn {
-    border: none;
-    background: transparent;
-    padding: 0.3rem 0.72rem;
-    border-radius: 999px;
-    font-size: 0.82rem;
-    line-height: 1.48;
-    font-weight: 700;
-    color: var(--muted);
-    cursor: pointer;
-    font-family: inherit;
-    transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
-  }
-  .lang-btn.active {
-    background: #0f4c5c;
-    color: #ffffff;
-    box-shadow: 0 2px 8px rgba(15, 76, 92, 0.32);
-  }
-  :global(html[data-theme='dark']) .lang-btn.active {
-    background: #14b8a6;
-    color: #042f2e;
-    box-shadow: 0 2px 10px rgba(20, 184, 166, 0.35);
+    gap: 0.35rem;
+    flex-wrap: nowrap;
+    flex-shrink: 0;
   }
   .site-lang-switch {
     display: inline-flex;
     align-items: center;
-    gap: 0.1rem;
+    gap: 0.06rem;
     background: var(--bg-elevated);
     border: 1px solid var(--border);
-    padding: 0.14rem;
+    padding: 0.12rem;
     border-radius: 999px;
     flex-shrink: 0;
-    height: 36px;
+    white-space: nowrap;
+    height: 34px;
   }
   .site-lang-link {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     text-decoration: none;
-    padding: 0.18rem 0.52rem;
+    padding: 0.14rem 0.44rem;
     border-radius: 999px;
-    font-size: 0.76rem;
-    line-height: 1.35;
+    font-size: 0.74rem;
+    line-height: 1.3;
     font-weight: 700;
     color: var(--muted);
     white-space: nowrap;
@@ -942,7 +879,7 @@ const isOrActive = lang === 'or';
     box-shadow: 0 1px 8px rgba(20, 184, 166, 0.34);
   }
   .site-lang-sep {
-    font-size: 0.72rem;
+    font-size: 0.7rem;
     color: var(--border-strong);
     user-select: none;
     padding: 0 0.02rem;
@@ -952,12 +889,12 @@ const isOrActive = lang === 'or';
     padding: 0.12rem;
   }
   .site-lang-switch-mobile .site-lang-link {
-    padding: 0.16rem 0.48rem;
-    font-size: 0.74rem;
+    padding: 0.14rem 0.44rem;
+    font-size: 0.73rem;
   }
   .theme-btn {
-    width: 36px;
-    height: 36px;
+    width: 34px;
+    height: 34px;
     border-radius: 999px;
     border: 1px solid var(--border);
     background: var(--surface-solid);
@@ -965,7 +902,8 @@ const isOrActive = lang === 'or';
     display: grid;
     place-items: center;
     cursor: pointer;
-    font-size: 0.98rem;
+    font-size: 0.94rem;
+    flex-shrink: 0;
     transition: transform 0.15s ease, border-color 0.15s ease;
   }
   .theme-btn:hover {
@@ -1093,7 +1031,10 @@ const isOrActive = lang === 'or';
     transform: translateY(-2px);
   }
 
-  @media (max-width: 1040px) {
+  @media (max-width: 1160px) {
+    .brand {
+      flex: 1 1 auto;
+    }
     .nav-links {
       display: none;
     }
