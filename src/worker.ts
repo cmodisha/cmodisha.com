@@ -8,6 +8,7 @@ export interface Env {
   SESSION_SECRET?: string;
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_KEY?: string;
+  RESEND_API_KEY?: string;
 }
 
 const SESSION_COOKIE = 'cmo_admin_session';
@@ -207,6 +208,129 @@ function htmlPage(title: string, bodyHtml: string, status = 200): Response {
   });
 }
 
+async function sendWelcomeEmail(
+  env: Env,
+  email: string,
+  lang: 'en' | 'or',
+  unsubscribeToken: string
+): Promise<void> {
+  if (!env.RESEND_API_KEY) return;
+
+  const unsubscribeUrl = `https://cmodisha.com/api/unsubscribe?token=${encodeURIComponent(unsubscribeToken)}`;
+  const isOr = lang === 'or';
+
+  const subject = isOr
+    ? 'Common Man Odisha କୁ ସ୍ୱାଗତ — ଆପଣଙ୍କ ଇମେଲ୍ ସବସ୍କ୍ରିପ୍ସନ୍ ସକ୍ରିୟ ହେଲା'
+    : 'Welcome to Common Man Odisha — You’re Subscribed!';
+
+  const enSectionHtml = `
+      <h1 style="margin:0 0 12px;font-size:22px;line-height:1.3;color:#06252f;">Welcome to Common Man Odisha</h1>
+      <p style="margin:0 0 12px;font-size:15px;line-height:1.65;color:#131c26;">
+        Thank you for subscribing to <strong>Common Man Odisha</strong> (cmodisha.com) — an independent bilingual platform dedicated to everyday societal reflections, verified citizen awareness guides, welfare schemes, cyber safety, and official Odisha portals.
+      </p>
+      <p style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#47525e;">
+        You will receive helpful updates whenever new English and Odia guides or essays are published. No spam — only clear, practical information for households across Odisha.
+      </p>
+      <p style="margin:0 0 18px;">
+        <a href="https://cmodisha.com/en/" style="display:inline-block;padding:10px 18px;border-radius:8px;background:#0f4c5c;color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;">Explore English Guides</a>
+      </p>`;
+
+  const orSectionHtml = `
+      <h2 style="margin:0 0 12px;font-size:20px;line-height:1.4;color:#06252f;">Common Man Odisha କୁ ସ୍ୱାଗତ</h2>
+      <p style="margin:0 0 12px;font-size:15px;line-height:1.75;color:#131c26;">
+        <strong>Common Man Odisha</strong> (cmodisha.com) ରେ ସବସ୍କ୍ରାଇବ୍ କରିଥିବାରୁ ହାର୍ଦ୍ଦିକ ଧନ୍ୟବାଦ। ଏହା ଓଡ଼ିଶାର ସାଧାରଣ ମଣିଷଙ୍କ ପାଇଁ ଏକ ସ୍ୱାଧୀନ ଦ୍ୱିଭାଷୀ ମଞ୍ଚ — ଯେଉଁଠାରେ ସାମାଜିକ ଲେଖା, ସରକାରୀ ଯୋଜନା, ନାଗରିକ ଅଧିକାର, ସାଇବର ସୁରକ୍ଷା ଏବଂ ସରକାରୀ ପୋର୍ଟାଲ୍ ବିଷୟରେ ସରଳ ଓ ନିର୍ଭରଯୋଗ୍ୟ ମାର୍ଗଦର୍ଶିକା ପ୍ରକାଶିତ ହୁଏ।
+      </p>
+      <p style="margin:0 0 16px;font-size:15px;line-height:1.75;color:#47525e;">
+        ନୂଆ ଓଡ଼ିଆ ଓ ଇଂରାଜୀ ଲେଖା ପ୍ରକାଶିତ ହେଲେ ଆପଣଙ୍କୁ ଇମେଲ୍ ମାଧ୍ୟମରେ ସୂଚନା ମିଳିବ। କୌଣସି ଅନାବଶ୍ୟକ ଇମେଲ୍ ପଠାଯିବ ନାହିଁ।
+      </p>
+      <p style="margin:0 0 18px;">
+        <a href="https://cmodisha.com/or/" style="display:inline-block;padding:10px 18px;border-radius:8px;background:#0f4c5c;color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;">ଓଡ଼ିଆ ଲେଖା ପଢ଼ନ୍ତୁ</a>
+      </p>`;
+
+  const primaryHtml = isOr ? orSectionHtml : enSectionHtml;
+  const secondaryHtml = isOr ? enSectionHtml : orSectionHtml;
+
+  const html = `<!doctype html>
+<html lang="${lang}">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+</head>
+<body style="margin:0;padding:24px 12px;background:#f8f3ea;font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans Oriya',sans-serif;color:#131c26;">
+  <div style="max-width:580px;margin:0 auto;background:#fffdf9;border:1px solid #d8cec0;border-radius:14px;overflow:hidden;">
+    <div style="background:#0f4c5c;padding:18px 24px;color:#ffffff;">
+      <div style="font-size:18px;font-weight:700;letter-spacing:0.2px;">Common Man Odisha</div>
+      <div style="font-size:12px;opacity:0.9;margin-top:4px;">Voices of Everyday Odisha · ସାଧାରଣ ମଣିଷର କଥା</div>
+    </div>
+    <div style="padding:24px;">
+      ${primaryHtml}
+      <hr style="border:none;border-top:1px solid #e6dfd3;margin:22px 0;" />
+      ${secondaryHtml}
+    </div>
+    <div style="padding:16px 24px;background:#f4ede1;border-top:1px solid #e6dfd3;font-size:12px;line-height:1.6;color:#47525e;">
+      <p style="margin:0 0 6px;">
+        You are receiving this email because you subscribed at <a href="https://cmodisha.com" style="color:#0f4c5c;font-weight:600;">cmodisha.com</a>.
+      </p>
+      <p style="margin:0;">
+        Don’t want these updates? <a href="${unsubscribeUrl}" style="color:#0f4c5c;font-weight:600;">Unsubscribe anytime</a> ·
+        <a href="${unsubscribeUrl}" style="color:#0f4c5c;font-weight:600;">ଅନସବସ୍କ୍ରାଇବ୍ କରନ୍ତୁ</a>
+      </p>
+    </div>
+  </div>
+</body>
+</html>`;
+
+  const enText = [
+    'Welcome to Common Man Odisha (cmodisha.com)!',
+    '',
+    'Thank you for subscribing to Common Man Odisha — an independent bilingual platform dedicated to everyday societal reflections, verified citizen awareness guides, welfare schemes, cyber safety, and official Odisha portals.',
+    '',
+    'Explore English guides: https://cmodisha.com/en/',
+  ].join('\n');
+
+  const orText = [
+    'Common Man Odisha (cmodisha.com) କୁ ସ୍ୱାଗତ!',
+    '',
+    'Common Man Odisha ରେ ସବସ୍କ୍ରାଇବ୍ କରିଥିବାରୁ ହାର୍ଦ୍ଦିକ ଧନ୍ୟବାଦ। ନୂଆ ଓଡ଼ିଆ ଓ ଇଂରାଜୀ ନାଗରିକ ସଚେତନତା ମାର୍ଗଦର୍ଶିକା ଏବଂ ସାମାଜିକ ଲେଖା ପ୍ରକାଶିତ ହେଲେ ଆପଣଙ୍କୁ ଇମେଲ୍ ମାଧ୍ୟମରେ ସୂଚନା ମିଳିବ।',
+    '',
+    'ଓଡ଼ିଆ ଲେଖା ପଢ଼ନ୍ତୁ: https://cmodisha.com/or/',
+  ].join('\n');
+
+  const text = [
+    isOr ? orText : enText,
+    '',
+    '---',
+    '',
+    isOr ? enText : orText,
+    '',
+    '---',
+    `Unsubscribe / ଅନସବସ୍କ୍ରାଇବ୍ କରନ୍ତୁ: ${unsubscribeUrl}`,
+  ].join('\n');
+
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${env.RESEND_API_KEY}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      from: 'Common Man Odisha <updates@cmodisha.com>',
+      to: [email],
+      subject,
+      html,
+      text,
+      headers: {
+        'List-Unsubscribe': `<${unsubscribeUrl}>`,
+      },
+    }),
+  });
+
+  if (!res.ok) {
+    const errBody = await res.text().catch(() => '');
+    console.error('Resend welcome email failed:', res.status, errBody);
+  }
+}
+
 async function handlePublicApi(request: Request, env: Env, url: URL): Promise<Response | null> {
   const { pathname } = url;
   const method = request.method.toUpperCase();
@@ -228,10 +352,10 @@ async function handlePublicApi(request: Request, env: Env, url: URL): Promise<Re
     }
 
     const existing = await env.DB.prepare(
-      'SELECT id, status FROM subscribers WHERE email = ?'
+      'SELECT id, status, unsubscribe_token FROM subscribers WHERE email = ?'
     )
       .bind(email)
-      .first<{ id: number; status: string }>();
+      .first<{ id: number; status: string; unsubscribe_token: string }>();
 
     if (existing) {
       if (existing.status === 'active') {
@@ -242,6 +366,11 @@ async function handlePublicApi(request: Request, env: Env, url: URL): Promise<Re
       )
         .bind(lang, existing.id)
         .run();
+      try {
+        await sendWelcomeEmail(env, email, lang, existing.unsubscribe_token);
+      } catch (err) {
+        console.error('Welcome email error (reactivated):', err);
+      }
       return json({ ok: true, reactivated: true });
     }
 
@@ -251,6 +380,12 @@ async function handlePublicApi(request: Request, env: Env, url: URL): Promise<Re
     )
       .bind(email, lang, token)
       .run();
+
+    try {
+      await sendWelcomeEmail(env, email, lang, token);
+    } catch (err) {
+      console.error('Welcome email error (new):', err);
+    }
 
     return json({ ok: true }, 201);
   }
