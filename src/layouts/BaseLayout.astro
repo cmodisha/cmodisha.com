@@ -16,6 +16,7 @@ interface Props {
   showLangSwitcher?: boolean;
   initialBodyLang?: 'all' | 'en' | 'or';
   altHrefLang?: { lang: 'en' | 'or'; href: string };
+  alternateLangUrl?: string;
   noindex?: boolean;
 }
 
@@ -30,6 +31,7 @@ const {
   showLangSwitcher = false,
   initialBodyLang = 'all',
   altHrefLang,
+  alternateLangUrl,
   noindex = false,
 } = Astro.props;
 
@@ -38,6 +40,61 @@ const ogLocale = lang === 'or' ? 'or_IN' : 'en_IN';
 const ogAltLocale = lang === 'or' ? 'en_IN' : 'or_IN';
 const jsonLdList = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
 const repoHref = lang === 'or' ? '/or/reader-repository/' : '/en/reader-repository/';
+
+const normalizeInternalHref = (href: string): string => {
+  const trimmed = href.trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('/')) return trimmed;
+  try {
+    const parsed = new URL(trimmed);
+    const siteOrigin = new URL(SITE.url).origin;
+    if (parsed.origin === siteOrigin) {
+      return `${parsed.pathname}${parsed.search}${parsed.hash}` || '/';
+    }
+    return trimmed;
+  } catch {
+    return trimmed;
+  }
+};
+
+const currentPath = normalizeInternalHref(canonicalPath || Astro.url.pathname || '/') || '/';
+const isErrorPage = currentPath === '/404' || currentPath === '/404.html';
+const BILINGUAL_SECTIONS = new Set(['', 'articles', 'reader-repository']);
+
+const resolveLanguageHref = (targetLang: 'en' | 'or'): string => {
+  if (targetLang === lang) {
+    return isErrorPage ? `/${targetLang}/` : currentPath;
+  }
+
+  // 1. Explicit alternate-language URL or paired hreflang link
+  if (alternateLangUrl) {
+    const normalized = normalizeInternalHref(alternateLangUrl);
+    if (normalized) return normalized;
+  }
+  if (altHrefLang && altHrefLang.lang === targetLang && altHrefLang.href) {
+    const normalized = normalizeInternalHref(altHrefLang.href);
+    if (normalized) return normalized;
+  }
+
+  // 2. Cleanly map known bilingual section paths (e.g. /en/ <-> /or/, /en/articles/ <-> /or/articles/)
+  if (ogType !== 'article') {
+    const sectionMatch = currentPath.match(/^\/(en|or)(?:\/([^/?#]+))?\/?$/);
+    if (sectionMatch) {
+      const section = sectionMatch[2] || '';
+      if (BILINGUAL_SECTIONS.has(section)) {
+        return section ? `/${targetLang}/${section}/` : `/${targetLang}/`;
+      }
+    }
+  }
+
+  // 3. Fallback for pages without a direct translation
+  return `/${targetLang}/`;
+};
+
+const enSwitchHref = resolveLanguageHref('en');
+const orSwitchHref = resolveLanguageHref('or');
+const isEnActive = lang === 'en';
+const isOrActive = lang === 'or';
 ---
 
 <!doctype html>
@@ -192,6 +249,30 @@ const repoHref = lang === 'or' ? '/or/reader-repository/' : '/en/reader-reposito
 
             <PushNotifyButton lang={lang} variant="header" />
 
+            <div class="site-lang-switch site-lang-switch-desktop" role="group" aria-label="Switch site language">
+              <a
+                href={enSwitchHref}
+                lang="en"
+                hreflang="en"
+                class={`site-lang-link ${isEnActive ? 'is-active' : ''}`}
+                aria-current={isEnActive ? 'page' : undefined}
+                aria-label={isEnActive ? 'English (current language)' : 'Switch to English'}
+              >
+                EN
+              </a>
+              <span class="site-lang-sep" aria-hidden="true">/</span>
+              <a
+                href={orSwitchHref}
+                lang="or"
+                hreflang="or"
+                class={`site-lang-link odia ${isOrActive ? 'is-active' : ''}`}
+                aria-current={isOrActive ? 'page' : undefined}
+                aria-label={isOrActive ? 'ଓଡ଼ିଆ (ବର୍ତ୍ତମାନ ଭାଷା)' : 'ଓଡ଼ିଆ ଭାଷାକୁ ଯାଆନ୍ତୁ (Switch to Odia)'}
+              >
+                ଓଡ଼ିଆ
+              </a>
+            </div>
+
             <button
               type="button"
               id="theme-toggle"
@@ -205,6 +286,29 @@ const repoHref = lang === 'or' ? '/or/reader-repository/' : '/en/reader-reposito
         </div>
 
         <nav class="mobile-nav" aria-label="Quick navigation">
+          <div class="site-lang-switch site-lang-switch-mobile" role="group" aria-label="Switch site language">
+            <a
+              href={enSwitchHref}
+              lang="en"
+              hreflang="en"
+              class={`site-lang-link ${isEnActive ? 'is-active' : ''}`}
+              aria-current={isEnActive ? 'page' : undefined}
+              aria-label={isEnActive ? 'English (current language)' : 'Switch to English'}
+            >
+              EN
+            </a>
+            <span class="site-lang-sep" aria-hidden="true">/</span>
+            <a
+              href={orSwitchHref}
+              lang="or"
+              hreflang="or"
+              class={`site-lang-link odia ${isOrActive ? 'is-active' : ''}`}
+              aria-current={isOrActive ? 'page' : undefined}
+              aria-label={isOrActive ? 'ଓଡ଼ିଆ (ବର୍ତ୍ତମାନ ଭାଷା)' : 'ଓଡ଼ିଆ ଭାଷାକୁ ଯାଆନ୍ତୁ (Switch to Odia)'}
+            >
+              ଓଡ଼ିଆ
+            </a>
+          </div>
           <a href="/">Home</a>
           <a href="/en/">EN Archive</a>
           <a href="/or/" class="odia">ଓଡ଼ିଆ ଲେଖା</a>
@@ -796,6 +900,61 @@ const repoHref = lang === 'or' ? '/or/reader-repository/' : '/en/reader-reposito
     color: #042f2e;
     box-shadow: 0 2px 10px rgba(20, 184, 166, 0.35);
   }
+  .site-lang-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.1rem;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    padding: 0.14rem;
+    border-radius: 999px;
+    flex-shrink: 0;
+    height: 36px;
+  }
+  .site-lang-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    padding: 0.18rem 0.52rem;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    line-height: 1.35;
+    font-weight: 700;
+    color: var(--muted);
+    white-space: nowrap;
+    transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .site-lang-link:hover {
+    color: var(--primary);
+    background: var(--primary-soft);
+  }
+  .site-lang-link.is-active,
+  .site-lang-link.is-active:hover {
+    background: #0f4c5c;
+    color: #ffffff;
+    box-shadow: 0 1px 6px rgba(15, 76, 92, 0.28);
+  }
+  :global(html[data-theme='dark']) .site-lang-link.is-active,
+  :global(html[data-theme='dark']) .site-lang-link.is-active:hover {
+    background: #14b8a6;
+    color: #042f2e;
+    box-shadow: 0 1px 8px rgba(20, 184, 166, 0.34);
+  }
+  .site-lang-sep {
+    font-size: 0.72rem;
+    color: var(--border-strong);
+    user-select: none;
+    padding: 0 0.02rem;
+  }
+  .site-lang-switch-mobile {
+    height: auto;
+    padding: 0.12rem;
+  }
+  .site-lang-switch-mobile .site-lang-link {
+    padding: 0.16rem 0.48rem;
+    font-size: 0.74rem;
+  }
   .theme-btn {
     width: 36px;
     height: 36px;
@@ -816,6 +975,7 @@ const repoHref = lang === 'or' ? '/or/reader-repository/' : '/en/reader-reposito
 
   .mobile-nav {
     display: none;
+    align-items: center;
     gap: 0.4rem;
     overflow-x: auto;
     padding: 0 0 0.55rem;
@@ -824,7 +984,7 @@ const repoHref = lang === 'or' ? '/or/reader-repository/' : '/en/reader-reposito
   .mobile-nav::-webkit-scrollbar {
     display: none;
   }
-  .mobile-nav a {
+  .mobile-nav > a {
     flex-shrink: 0;
     text-decoration: none;
     font-size: 0.78rem;
@@ -935,6 +1095,9 @@ const repoHref = lang === 'or' ? '/or/reader-repository/' : '/en/reader-reposito
 
   @media (max-width: 1040px) {
     .nav-links {
+      display: none;
+    }
+    .site-lang-switch-desktop {
       display: none;
     }
     .mobile-nav {
