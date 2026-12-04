@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import PublicDocumentUploadForm from './PublicDocumentUploadForm.astro';
 import { READER_CATEGORIES, SITE } from '../config/site';
 
 interface Props {
@@ -54,7 +55,10 @@ const pageDesc = isOr
             <a href="#share-resource" class="btn btn-accent">
               {isOr ? '+ ସମ୍ବଳ ସେୟାର କରନ୍ତୁ' : '+ Share a Resource'}
             </a>
-            <a href="#request-topic" class="btn btn-primary">
+            <a href="#upload-document" class="btn btn-primary">
+              {isOr ? '📄 Word / PDF ଅପଲୋଡ୍ କରନ୍ତୁ' : '📄 Upload Word / PDF'}
+            </a>
+            <a href="#request-topic" class="btn btn-ghost repo-lang-switch">
               {isOr ? '💬 ବିଷୟ ଅନୁରୋଧ କରନ୍ତୁ' : '💬 Request a Topic'}
             </a>
           </div>
@@ -330,6 +334,19 @@ const pageDesc = isOr
               <p class="form-feedback" id="repo-request-feedback" role="status" aria-live="polite"></p>
             </form>
           </div>
+        </div>
+
+        <!-- Upload a Study Guide, Draft, or Citizen Document (Word / PDF) -->
+        <div id="upload-document" style="margin-top:1.5rem;">
+          <PublicDocumentUploadForm
+            lang={lang}
+            sourcePage={canonicalPath}
+            idPrefix={`repo-${lang}`}
+            headingEn="Share a Study Guide, Form Checklist, or Citizen Document (Word / PDF)"
+            headingOr="ଅଧ୍ୟୟନ ନୋଟ୍, ଫର୍ମ ସୂଚୀ କିମ୍ବା ନାଗରିକ ଡକ୍ୟୁମେଣ୍ଟ୍ ଅପଲୋଡ୍ କରନ୍ତୁ (Word / PDF)"
+            subheadingEn="Have an Odisha exam guide, scholarship checklist, or citizen article saved as a document? Upload it directly to our editorial team—Microsoft Word (.docx / .doc) is preferred, and PDF (.pdf) up to 5 MB is also accepted."
+            subheadingOr="ଆପଣଙ୍କ ପାଖରେ କୌଣସି ଓଡ଼ିଶା ପରୀକ୍ଷା ଗାଇଡ୍, ଛାତ୍ରବୃତ୍ତି ସୂଚୀ କିମ୍ବା ନାଗରିକ ଆଲେଖ୍ୟ ଫାଇଲ୍ ଅଛି କି? ସିଧାସଳଖ ଅପଲୋଡ୍ କରନ୍ତୁ — Microsoft Word (.docx / .doc) ପସନ୍ଦଯୋଗ୍ୟ ଏବଂ 5 MB ପର୍ଯ୍ୟନ୍ତ PDF (.pdf) ମଧ୍ୟ ଗ୍ରହଣୀୟ।"
+          />
         </div>
       </div>
     </section>

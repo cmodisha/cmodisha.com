@@ -5,6 +5,7 @@ export interface Env {
   ASSETS: Fetcher;
   DB: D1Database;
   ADMIN_PASSWORD?: string;
+  ADMIN_EMAIL?: string;
   SESSION_SECRET?: string;
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_KEY?: string;
@@ -51,8 +52,53 @@ const FORBIDDEN_PATTERNS: Array<{ term: string; regex: RegExp }> = [
 ];
 
 let studioTablesEnsured = false;
+let submissionTablesEnsured = false;
+
+async function ensureSubmissionTables(db: D1Database): Promise<void> {
+  if (submissionTablesEnsured) return;
+  await db.batch([
+    db.prepare(`
+      CREATE TABLE IF NOT EXISTS public_submissions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        contributor_name TEXT NOT NULL,
+        contributor_email TEXT NOT NULL,
+        title TEXT NOT NULL,
+        lang TEXT NOT NULL DEFAULT 'en',
+        category TEXT,
+        notes TEXT,
+        source_page TEXT,
+        file_name TEXT NOT NULL,
+        file_ext TEXT NOT NULL,
+        mime_type TEXT NOT NULL,
+        file_size INTEGER NOT NULL,
+        status TEXT NOT NULL DEFAULT 'new',
+        created_at TEXT DEFAULT (datetime('now'))
+      )
+    `),
+    db.prepare(`
+      CREATE TABLE IF NOT EXISTS submission_file_chunks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        submission_id INTEGER NOT NULL,
+        chunk_index INTEGER NOT NULL,
+        data_base64 TEXT NOT NULL,
+        FOREIGN KEY (submission_id) REFERENCES public_submissions(id) ON DELETE CASCADE
+      )
+    `),
+    db.prepare(
+      'CREATE INDEX IF NOT EXISTS idx_public_submissions_created_at ON public_submissions(created_at DESC)'
+    ),
+    db.prepare(
+      'CREATE INDEX IF NOT EXISTS idx_public_submissions_status ON public_submissions(status)'
+    ),
+    db.prepare(
+      'CREATE INDEX IF NOT EXISTS idx_submission_file_chunks_sub_idx ON submission_file_chunks(submission_id, chunk_index)'
+    ),
+  ]);
+  submissionTablesEnsured = true;
+}
 
 async function ensureAdminStudioTables(db: D1Database): Promise<void> {
+  await ensureSubmissionTables(db);
   if (studioTablesEnsured) return;
   await db.batch([
     db.prepare(`
@@ -200,6 +246,265 @@ function base64ToUtf8(b64: string): string {
     bytes[i] = binary.charCodeAt(i);
   }
   return new TextDecoder('utf-8').decode(bytes);
+}
+
+const MAX_SUBMISSION_FILE_BYTES = 5 * 1024 * 1024; // 5 MB
+const SUBMISSION_CHUNK_B64_CHARS = 450 * 1024; // <= 450 KB per D1 chunk row
+const CONTRIBUTE_RATE_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
+const CONTRIBUTE_RATE_MAX = 6;
+const contributeIpHits = new Map<string, number[]>();
+
+function checkContributeRateLimit(request: Request): boolean {
+  const ip =
+    request.headers.get('cf-connecting-ip') ||
+    (request.headers.get('x-forwarded-for') || '').split(',')[0].trim() ||
+    'unknown';
+  const now = Date.now();
+  const cutoff = now - CONTRIBUTE_RATE_WINDOW_MS;
+
+  // Opportunistic cleanup so the Map stays small in long-lived isolates
+  if (contributeIpHits.size > 500) {
+    for (const [k, stamps] of contributeIpHits.entries()) {
+      const fresh = stamps.filter((t) => t > cutoff);
+      if (fresh.length === 0) contributeIpHits.delete(k);
+      else contributeIpHits.set(k, fresh);
+    }
+  }
+
+  const prev = (contributeIpHits.get(ip) || []).filter((t) => t > cutoff);
+  if (prev.length >= CONTRIBUTE_RATE_MAX) {
+    contributeIpHits.set(ip, prev);
+    return false;
+  }
+  prev.push(now);
+  contributeIpHits.set(ip, prev);
+  return true;
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  const parts: string[] = [];
+  const sliceSize = 0x8000; // 32 KB slices prevent call-stack overflow
+  for (let i = 0; i < bytes.length; i += sliceSize) {
+    const slice = bytes.subarray(i, Math.min(i + sliceSize, bytes.length));
+    let bin = '';
+    for (let j = 0; j < slice.length; j++) {
+      bin += String.fromCharCode(slice[j]);
+    }
+    parts.push(bin);
+  }
+  return btoa(parts.join(''));
+}
+
+function base64ToBytes(b64: string): Uint8Array {
+  const clean = b64.replace(/\s+/g, '');
+  const binary = atob(clean);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+function sanitizeUploadedFilename(rawName: string, verifiedExt: '.docx' | '.doc' | '.pdf'): string {
+  const baseOnly = rawName.split(/[\\/]/).pop() || 'submission';
+  const withoutExt = baseOnly.replace(/\.[^.]+$/, '');
+  const cleaned = withoutExt
+    .replace(/[\x00-\x1f\x7f"<>|:*?\\/]+/g, ' ')
+    .replace(/\s+/g, '-')
+    .replace(/[^a-zA-Z0-9._-]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^[-_.]+|[-_.]+$/g, '')
+    .slice(0, 96);
+  return `${cleaned || 'cmodisha-submission'}${verifiedExt}`;
+}
+
+interface ValidatedUploadDoc {
+  ok: true;
+  ext: '.docx' | '.doc' | '.pdf';
+  mimeType: string;
+  safeFileName: string;
+  bytes: Uint8Array;
+}
+
+function validateUploadedDocument(
+  rawFileName: string,
+  bytes: Uint8Array
+): ValidatedUploadDoc | { ok: false; error: string } {
+  if (bytes.byteLength === 0) {
+    return { ok: false, error: 'The uploaded file is empty (0 bytes).' };
+  }
+  if (bytes.byteLength > MAX_SUBMISSION_FILE_BYTES) {
+    return { ok: false, error: 'File exceeds the 5 MB maximum size limit.' };
+  }
+
+  const lowerName = rawFileName.trim().toLowerCase();
+  let ext: '.docx' | '.doc' | '.pdf' | null = null;
+  if (lowerName.endsWith('.docx')) ext = '.docx';
+  else if (lowerName.endsWith('.doc')) ext = '.doc';
+  else if (lowerName.endsWith('.pdf')) ext = '.pdf';
+
+  if (!ext) {
+    return {
+      ok: false,
+      error: 'Only Microsoft Word (.docx, .doc) and PDF (.pdf) files are allowed.',
+    };
+  }
+
+  // Strict server-side magic byte verification
+  let magicValid = false;
+  let mimeType = 'application/octet-stream';
+
+  if (ext === '.docx') {
+    // ZIP/OOXML header: 0x50 0x4B 0x03 0x04
+    magicValid =
+      bytes.length >= 4 &&
+      bytes[0] === 0x50 &&
+      bytes[1] === 0x4b &&
+      bytes[2] === 0x03 &&
+      bytes[3] === 0x04;
+    mimeType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  } else if (ext === '.doc') {
+    // OLE2 Compound Document header: 0xD0 0xCF 0x11 0xE0
+    magicValid =
+      bytes.length >= 4 &&
+      bytes[0] === 0xd0 &&
+      bytes[1] === 0xcf &&
+      bytes[2] === 0x11 &&
+      bytes[3] === 0xe0;
+    mimeType = 'application/msword';
+  } else if (ext === '.pdf') {
+    // %PDF- header: 0x25 0x50 0x44 0x46 0x2D
+    magicValid =
+      bytes.length >= 5 &&
+      bytes[0] === 0x25 &&
+      bytes[1] === 0x50 &&
+      bytes[2] === 0x44 &&
+      bytes[3] === 0x46 &&
+      bytes[4] === 0x2d;
+    mimeType = 'application/pdf';
+  }
+
+  if (!magicValid) {
+    return {
+      ok: false,
+      error: `File content does not match a valid ${ext.toUpperCase()} document signature. Only genuine Word (.docx/.doc) and PDF (.pdf) files are accepted.`,
+    };
+  }
+
+  return {
+    ok: true,
+    ext,
+    mimeType,
+    safeFileName: sanitizeUploadedFilename(rawFileName, ext),
+    bytes,
+  };
+}
+
+function formatBytesHuman(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+async function sendSubmissionNotificationEmail(
+  env: Env,
+  params: {
+    submissionId: number;
+    contributorName: string;
+    contributorEmail: string;
+    title: string;
+    lang: string;
+    category: string;
+    notes: string;
+    sourcePage: string;
+    fileName: string;
+    fileExt: string;
+    fileSize: number;
+    fileBase64: string;
+  }
+): Promise<void> {
+  if (!env.RESEND_API_KEY) return;
+  const adminTo = cleanStr(env.ADMIN_EMAIL, 254) || 'editor@cmodisha.com';
+  const isWord = params.fileExt === '.docx' || params.fileExt === '.doc';
+  const formatBadge = isWord
+    ? `WORD (${params.fileExt.toUpperCase()})`
+    : `PDF (${params.fileExt.toUpperCase()})`;
+  const subject = `[CM Odisha Submission #${params.submissionId}] ${params.title} (${formatBadge})`;
+
+  const html = `<!doctype html>
+<html lang="en">
+<body style="margin:0;padding:24px 12px;background:#f8f3ea;font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans Oriya',sans-serif;color:#131c26;">
+  <div style="max-width:620px;margin:0 auto;background:#fffdf9;border:1px solid #d8cec0;border-radius:14px;overflow:hidden;">
+    <div style="background:#0f4c5c;padding:18px 24px;color:#ffffff;">
+      <div style="font-size:17px;font-weight:700;">New Reader Document Submission (#${params.submissionId})</div>
+      <div style="font-size:12px;opacity:0.9;margin-top:4px;">Common Man Odisha · cmodisha.com</div>
+    </div>
+    <div style="padding:22px 24px;">
+      <p style="margin:0 0 14px;">
+        <span style="display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;background:${isWord ? '#dcfce7;color:#166534' : '#fef3c7;color:#92400e'};">${escapeHtml(formatBadge)} · ${escapeHtml(formatBytesHuman(params.fileSize))}</span>
+        <span style="display:inline-block;margin-left:6px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;background:#e0f2fe;color:#075985;">${params.lang === 'or' ? 'Odia (ଓଡ଼ିଆ)' : 'English (EN)'}</span>
+      </p>
+      <h2 style="margin:0 0 12px;font-size:19px;color:#06252f;">${escapeHtml(params.title)}</h2>
+      <table style="width:100%;border-collapse:collapse;font-size:14px;margin-bottom:16px;">
+        <tr><td style="padding:6px 8px;border-bottom:1px solid #e6dfd3;color:#47525e;width:140px;"><strong>Contributor</strong></td><td style="padding:6px 8px;border-bottom:1px solid #e6dfd3;">${escapeHtml(params.contributorName)}</td></tr>
+        <tr><td style="padding:6px 8px;border-bottom:1px solid #e6dfd3;color:#47525e;"><strong>Email</strong></td><td style="padding:6px 8px;border-bottom:1px solid #e6dfd3;"><a href="mailto:${escapeHtml(params.contributorEmail)}" style="color:#0f4c5c;">${escapeHtml(params.contributorEmail)}</a></td></tr>
+        <tr><td style="padding:6px 8px;border-bottom:1px solid #e6dfd3;color:#47525e;"><strong>Category</strong></td><td style="padding:6px 8px;border-bottom:1px solid #e6dfd3;">${escapeHtml(params.category || 'General')}</td></tr>
+        <tr><td style="padding:6px 8px;border-bottom:1px solid #e6dfd3;color:#47525e;"><strong>Source Page</strong></td><td style="padding:6px 8px;border-bottom:1px solid #e6dfd3;">${escapeHtml(params.sourcePage || '/contribute/')}</td></tr>
+        <tr><td style="padding:6px 8px;border-bottom:1px solid #e6dfd3;color:#47525e;"><strong>Attached File</strong></td><td style="padding:6px 8px;border-bottom:1px solid #e6dfd3;">${escapeHtml(params.fileName)} (${escapeHtml(formatBytesHuman(params.fileSize))})</td></tr>
+      </table>
+      ${
+        params.notes
+          ? `<div style="padding:12px 14px;background:#f4ede1;border-radius:10px;font-size:14px;line-height:1.6;margin-bottom:16px;"><strong>Contributor Note:</strong><br />${escapeHtml(params.notes).replace(/\n/g, '<br />')}</div>`
+          : ''
+      }
+      <p style="margin:18px 0 4px;">
+        <a href="https://cmodisha.com/admin/" style="display:inline-block;padding:10px 18px;border-radius:8px;background:#0f4c5c;color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;">Review in Admin Dashboard →</a>
+      </p>
+    </div>
+  </div>
+</body>
+</html>`;
+
+  const text = [
+    `New Reader Document Submission (#${params.submissionId})`,
+    `Title: ${params.title}`,
+    `Contributor: ${params.contributorName} <${params.contributorEmail}>`,
+    `Language: ${params.lang}`,
+    `Category: ${params.category || 'General'}`,
+    `Source Page: ${params.sourcePage || '/contribute/'}`,
+    `File: ${params.fileName} (${formatBadge}, ${formatBytesHuman(params.fileSize)})`,
+    params.notes ? `\nNotes:\n${params.notes}` : '',
+    `\nAdmin Dashboard: https://cmodisha.com/admin/`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${env.RESEND_API_KEY}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      from: 'Common Man Odisha <updates@cmodisha.com>',
+      to: [adminTo],
+      reply_to: params.contributorEmail,
+      subject,
+      html,
+      text,
+      attachments: [
+        {
+          filename: params.fileName,
+          content: params.fileBase64,
+        },
+      ],
+    }),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    console.error('Resend submission notification failed:', res.status, errText);
+  }
 }
 
 function toHex(bytes: Uint8Array): string {
@@ -1359,6 +1664,168 @@ async function handlePublicApi(request: Request, env: Env, url: URL): Promise<Re
     return json({ ok: true, status: 'open' }, 201);
   }
 
+  // 9. POST /api/public/contribute (multipart/form-data Word/PDF document upload)
+  if (pathname === '/api/public/contribute' && method === 'POST') {
+    const ct = (request.headers.get('content-type') || '').toLowerCase();
+    if (!ct.includes('multipart/form-data')) {
+      return json({ ok: false, error: 'Submission must be sent as multipart/form-data.' }, 400);
+    }
+
+    let formData: FormData;
+    try {
+      formData = await request.formData();
+    } catch {
+      return json({ ok: false, error: 'Unable to parse uploaded form data.' }, 400);
+    }
+
+    // Anti-spam honeypot check
+    const hp = cleanStr(formData.get('website'), 200);
+    if (hp) {
+      return json({ ok: true });
+    }
+
+    // Basic IP rate limiting
+    if (!checkContributeRateLimit(request)) {
+      return json(
+        {
+          ok: false,
+          error: 'Too many submissions from your connection. Please wait 15 minutes and try again.',
+        },
+        429
+      );
+    }
+
+    const contributorName = cleanStr(formData.get('contributor_name'), 100);
+    const contributorEmail = cleanStr(formData.get('contributor_email'), 254).toLowerCase();
+    const title = cleanStr(formData.get('title'), 200);
+    const rawLang = cleanStr(formData.get('lang'), 10).toLowerCase();
+    const lang: 'en' | 'or' = rawLang === 'or' ? 'or' : 'en';
+    const category = cleanStr(formData.get('category'), 80) || 'general';
+    const notes = cleanStr(formData.get('notes'), 1500);
+    const sourcePage = cleanStr(formData.get('source_page'), 120) || '/contribute/';
+
+    if (contributorName.length < 2) {
+      return json({ ok: false, error: 'Please enter your name (at least 2 characters).' }, 400);
+    }
+    if (!isValidEmail(contributorEmail)) {
+      return json({ ok: false, error: 'Please enter a valid email address.' }, 400);
+    }
+    if (title.length < 3) {
+      return json(
+        { ok: false, error: 'Please enter an article or document title (at least 3 characters).' },
+        400
+      );
+    }
+
+    const uploaded = formData.get('file');
+    if (!uploaded || typeof uploaded === 'string') {
+      return json(
+        { ok: false, error: 'Please attach a Microsoft Word (.docx/.doc) or PDF (.pdf) file.' },
+        400
+      );
+    }
+
+    const fileObj = uploaded as File;
+    if (typeof fileObj.size === 'number' && fileObj.size > MAX_SUBMISSION_FILE_BYTES) {
+      return json({ ok: false, error: 'File exceeds the 5 MB maximum size limit.' }, 400);
+    }
+
+    let rawBytes: Uint8Array;
+    try {
+      rawBytes = new Uint8Array(await fileObj.arrayBuffer());
+    } catch {
+      return json({ ok: false, error: 'Could not read the uploaded file.' }, 400);
+    }
+
+    const validated = validateUploadedDocument(fileObj.name || '', rawBytes);
+    if (!validated.ok) {
+      return json({ ok: false, error: validated.error }, 400);
+    }
+
+    await ensureSubmissionTables(env.DB);
+
+    const ins = await env.DB.prepare(
+      `INSERT INTO public_submissions
+         (contributor_name, contributor_email, title, lang, category, notes, source_page, file_name, file_ext, mime_type, file_size, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new')`
+    )
+      .bind(
+        contributorName,
+        contributorEmail,
+        title,
+        lang,
+        category,
+        notes,
+        sourcePage,
+        validated.safeFileName,
+        validated.ext,
+        validated.mimeType,
+        validated.bytes.byteLength
+      )
+      .run();
+
+    const submissionId = Number(ins.meta?.last_row_id) || 0;
+    if (!submissionId) {
+      return json({ ok: false, error: 'Failed to save submission record.' }, 500);
+    }
+
+    const fullBase64 = bytesToBase64(validated.bytes);
+    const chunkStmts = [];
+    let chunkIndex = 0;
+    for (let offset = 0; offset < fullBase64.length; offset += SUBMISSION_CHUNK_B64_CHARS) {
+      const part = fullBase64.slice(offset, offset + SUBMISSION_CHUNK_B64_CHARS);
+      chunkStmts.push(
+        env.DB.prepare(
+          'INSERT INTO submission_file_chunks (submission_id, chunk_index, data_base64) VALUES (?, ?, ?)'
+        ).bind(submissionId, chunkIndex, part)
+      );
+      chunkIndex += 1;
+    }
+
+    try {
+      if (chunkStmts.length > 0) {
+        await env.DB.batch(chunkStmts);
+      }
+    } catch (err) {
+      console.error('Failed storing file chunks:', err);
+      await env.DB.prepare('DELETE FROM public_submissions WHERE id = ?').bind(submissionId).run();
+      return json({ ok: false, error: 'Failed to store uploaded file chunks. Please try again.' }, 500);
+    }
+
+    // Best-effort admin email notification with attached file via Resend
+    if (env.RESEND_API_KEY) {
+      try {
+        await sendSubmissionNotificationEmail(env, {
+          submissionId,
+          contributorName,
+          contributorEmail,
+          title,
+          lang,
+          category,
+          notes,
+          sourcePage,
+          fileName: validated.safeFileName,
+          fileExt: validated.ext,
+          fileSize: validated.bytes.byteLength,
+          fileBase64: fullBase64,
+        });
+      } catch (err) {
+        console.error('Submission notification email failed:', err);
+      }
+    }
+
+    return json(
+      {
+        ok: true,
+        id: submissionId,
+        fileName: validated.safeFileName,
+        fileExt: validated.ext,
+        fileSize: validated.bytes.byteLength,
+      },
+      201
+    );
+  }
+
   return null;
 }
 
@@ -1425,7 +1892,7 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
       dbConnected = false;
     }
 
-    const [subStats, pushCountRow, bcast30Row, draftsCountRow, recentLogs] = await Promise.all([
+    const [subStats, pushCountRow, bcast30Row, draftsCountRow, pendingSubsRow, recentLogs] = await Promise.all([
       env.DB.prepare(
         `SELECT
            SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS totalActive,
@@ -1448,6 +1915,9 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
         "SELECT COUNT(*) AS cnt FROM broadcast_logs WHERE datetime(created_at) >= datetime('now', '-30 days')"
       ).first<{ cnt: number }>(),
       env.DB.prepare('SELECT COUNT(*) AS cnt FROM article_drafts').first<{ cnt: number }>(),
+      env.DB.prepare("SELECT COUNT(*) AS cnt FROM public_submissions WHERE status = 'new'").first<{
+        cnt: number;
+      }>(),
       env.DB.prepare(
         `SELECT id, channel, target_lang, title, target_url, sent_count, failed_count, pruned_count, created_at
          FROM broadcast_logs
@@ -1483,7 +1953,9 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
         pushDevices: Number(pushCountRow?.cnt) || 0,
         broadcastsLast30d: Number(bcast30Row?.cnt) || 0,
         draftsCount: Number(draftsCountRow?.cnt) || 0,
+        pendingSubmissions: Number(pendingSubsRow?.cnt) || 0,
       },
+      pendingSubmissions: Number(pendingSubsRow?.cnt) || 0,
       recentBroadcasts: recentLogs.results || [],
     });
   }
@@ -2917,6 +3389,136 @@ Return STRICT valid JSON only (no markdown code fences) matching:
     if (method === 'DELETE') {
       await env.DB.prepare('DELETE FROM reader_requests WHERE id = ?').bind(id).run();
       return json({ ok: true });
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 9. PUBLIC DOCUMENT SUBMISSIONS REVIEW (Word / PDF)
+  // ---------------------------------------------------------------------------
+  if (pathname === '/api/admin/submissions' && method === 'GET') {
+    if (!hasAdminCsrfHeader(request)) {
+      return json({ ok: false, error: 'Missing required X-Admin-Requested-With header.' }, 403);
+    }
+
+    const status = cleanStr(url.searchParams.get('status'), 20).toLowerCase();
+    const format = cleanStr(url.searchParams.get('format'), 20).toLowerCase();
+
+    const clauses: string[] = [];
+    const params: unknown[] = [];
+
+    if (status === 'new' || status === 'reviewed' || status === 'published' || status === 'archived') {
+      clauses.push('status = ?');
+      params.push(status);
+    }
+    if (format === 'word') {
+      clauses.push("LOWER(file_ext) IN ('.docx', '.doc')");
+    } else if (format === 'pdf') {
+      clauses.push("LOWER(file_ext) = '.pdf'");
+    }
+
+    const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
+
+    const [listRes, countRes] = await Promise.all([
+      env.DB.prepare(
+        `SELECT id, contributor_name, contributor_email, title, lang, category, notes, source_page,
+                file_name, file_ext, mime_type, file_size, status, created_at
+         FROM public_submissions
+         ${whereSql}
+         ORDER BY created_at DESC, id DESC
+         LIMIT 200`
+      )
+        .bind(...params)
+        .all(),
+      env.DB.prepare('SELECT status, COUNT(*) AS cnt FROM public_submissions GROUP BY status').all<{
+        status: string;
+        cnt: number;
+      }>(),
+    ]);
+
+    const counts: Record<string, number> = { new: 0, reviewed: 0, published: 0, archived: 0 };
+    for (const row of countRes.results || []) {
+      counts[row.status] = Number(row.cnt) || 0;
+    }
+
+    return json({ ok: true, submissions: listRes.results || [], counts });
+  }
+
+  const subDownloadMatch = pathname.match(/^\/api\/admin\/submissions\/(\d+)\/download$/);
+  if (subDownloadMatch && method === 'GET') {
+    if (!hasAdminCsrfHeader(request)) {
+      return json({ ok: false, error: 'Missing required X-Admin-Requested-With header.' }, 403);
+    }
+    const id = Number(subDownloadMatch[1]);
+    const meta = await env.DB.prepare(
+      'SELECT id, file_name, file_ext, mime_type, file_size FROM public_submissions WHERE id = ?'
+    )
+      .bind(id)
+      .first<{ id: number; file_name: string; file_ext: string; mime_type: string; file_size: number }>();
+
+    if (!meta) {
+      return json({ ok: false, error: 'Submission not found.' }, 404);
+    }
+
+    const chunksRes = await env.DB.prepare(
+      'SELECT data_base64 FROM submission_file_chunks WHERE submission_id = ? ORDER BY chunk_index ASC'
+    )
+      .bind(id)
+      .all<{ data_base64: string }>();
+
+    const chunks = chunksRes.results || [];
+    if (chunks.length === 0) {
+      return json({ ok: false, error: 'File data chunks not found.' }, 404);
+    }
+
+    const fullB64 = chunks.map((c) => c.data_base64).join('');
+    const bytes = base64ToBytes(fullB64);
+    const verifiedExt =
+      meta.file_ext === '.docx' || meta.file_ext === '.doc' || meta.file_ext === '.pdf'
+        ? meta.file_ext
+        : '.pdf';
+    const safeName = sanitizeUploadedFilename(meta.file_name, verifiedExt);
+
+    return new Response(bytes, {
+      status: 200,
+      headers: {
+        'Content-Type': meta.mime_type || 'application/octet-stream',
+        'Content-Disposition': `attachment; filename="${safeName}"`,
+        'Content-Length': String(bytes.byteLength),
+        'X-Content-Type-Options': 'nosniff',
+        'Cache-Control': 'no-store',
+        'X-Robots-Tag': 'noindex, nofollow',
+      },
+    });
+  }
+
+  const subReviewMatch = pathname.match(/^\/api\/admin\/submissions\/(\d+)$/);
+  if (subReviewMatch) {
+    if (!hasAdminCsrfHeader(request)) {
+      return json({ ok: false, error: 'Missing required X-Admin-Requested-With header.' }, 403);
+    }
+    const id = Number(subReviewMatch[1]);
+
+    if (method === 'PATCH') {
+      const body = await readJsonBody<{ status?: unknown }>(request);
+      const status = cleanStr(body?.status, 20).toLowerCase();
+      if (status !== 'new' && status !== 'reviewed' && status !== 'published' && status !== 'archived') {
+        return json({ ok: false, error: 'Invalid status. Must be new, reviewed, published, or archived.' }, 400);
+      }
+      const res = await env.DB.prepare('UPDATE public_submissions SET status = ? WHERE id = ?')
+        .bind(status, id)
+        .run();
+      if ((Number(res.meta?.changes) || 0) === 0) {
+        return json({ ok: false, error: 'Submission not found.' }, 404);
+      }
+      return json({ ok: true, id, status });
+    }
+
+    if (method === 'DELETE') {
+      await env.DB.batch([
+        env.DB.prepare('DELETE FROM submission_file_chunks WHERE submission_id = ?').bind(id),
+        env.DB.prepare('DELETE FROM public_submissions WHERE id = ?').bind(id),
+      ]);
+      return json({ ok: true, id });
     }
   }
 

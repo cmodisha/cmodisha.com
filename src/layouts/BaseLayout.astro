@@ -39,6 +39,7 @@ const ogAltLocale = lang === 'or' ? 'en_IN' : 'or_IN';
 const jsonLdList = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
 const homeHref = lang === 'or' ? '/or/' : '/';
 const repoHref = lang === 'or' ? '/or/reader-repository/' : '/en/reader-repository/';
+const contributeHref = lang === 'or' ? '/or/contribute/' : '/contribute/';
 
 const normalizeInternalHref = (href: string): string => {
   const trimmed = href.trim();
@@ -79,6 +80,8 @@ const resolveLanguageHref = (targetLang: 'en' | 'or'): string => {
   if (currentPath === '/' && targetLang === 'or') return '/or/';
   if ((currentPath === '/or' || currentPath === '/or/') && targetLang === 'en') return '/';
   if ((currentPath === '/en' || currentPath === '/en/') && targetLang === 'or') return '/or/articles/';
+  if ((currentPath === '/contribute' || currentPath === '/contribute/') && targetLang === 'or') return '/or/contribute/';
+  if ((currentPath === '/or/contribute' || currentPath === '/or/contribute/') && targetLang === 'en') return '/contribute/';
 
   if (ogType !== 'article') {
     const sectionMatch = currentPath.match(/^\/(en|or)\/([^/?#]+)\/?$/);
@@ -232,7 +235,7 @@ const isOrActive = lang === 'or';
             <a href={`${homeHref}#portals`}>Portals</a>
             <a href={`${homeHref}#golden-hour`}>1930 Tool</a>
             <a href={`${homeHref}#helplines`}>Helplines</a>
-            <a href="/contribute/">Contribute</a>
+            <a href={contributeHref} class={lang === 'or' ? 'odia' : ''}>{lang === 'or' ? 'ଯୋଗଦାନ' : 'Contribute'}</a>
             <a href={`${homeHref}#about`}>Author</a>
           </nav>
 
@@ -296,7 +299,7 @@ const isOrActive = lang === 'or';
           <a href={`${homeHref}#portals`}>{lang === 'or' ? 'ସରକାରୀ ପୋର୍ଟାଲ୍ (Portals)' : 'Official Portals'}</a>
           <a href={`${homeHref}#golden-hour`}>{lang === 'or' ? '1930 ସୁରକ୍ଷା ଟୁଲ୍' : '1930 Action Tool'}</a>
           <a href={`${homeHref}#helplines`}>{lang === 'or' ? 'ଜରୁରୀକାଳୀନ ହେଲ୍ପଲାଇନ୍' : 'Emergency Helplines'}</a>
-          <a href="/contribute/">{lang === 'or' ? 'ବିଷୟ ପ୍ରସ୍ତାବ (Contribute)' : 'Contribute'}</a>
+          <a href={contributeHref} class={lang === 'or' ? 'odia' : ''}>{lang === 'or' ? 'ଆଲେଖ୍ୟ ପଠାନ୍ତୁ (Contribute)' : 'Contribute'}</a>
           <a href={`${homeHref}#about`}>{lang === 'or' ? 'ଲେଖକ ପରିଚୟ (Author)' : 'Author'}</a>
         </nav>
       </div>
@@ -341,7 +344,8 @@ const isOrActive = lang === 'or';
             <a href="/or/articles/" class="odia">ଓଡ଼ିଆ ସଂଗ୍ରହ</a>
             <a href="/en/reader-repository/">Reader Repository</a>
             <a href="/or/reader-repository/" class="odia">ପାଠକ ଭଣ୍ଡାର (Reader Repository)</a>
-            <a href="/contribute/">Share a Story</a>
+            <a href="/contribute/">Contribute (EN)</a>
+            <a href="/or/contribute/" class="odia">ଆଲେଖ୍ୟ ପଠାନ୍ତୁ (ଓଡ଼ିଆ)</a>
             <a href={SITE.rssPath}>Subscribe via RSS</a>
             {SITE.newsletterUrl && (
               <a href={SITE.newsletterUrl} target="_blank" rel="noopener noreferrer">

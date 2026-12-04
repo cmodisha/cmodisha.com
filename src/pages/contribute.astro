@@ -1,6 +1,9 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import PublicDocumentUploadForm from '../components/PublicDocumentUploadForm.astro';
 import { SITE } from '../config/site';
+
+const altHref = new URL('/or/contribute/', SITE.url).toString();
 
 const topicTemplate = `Common Man Odisha — Story / Citizen Issue Suggestion
 --------------------------------------------------
@@ -14,100 +17,103 @@ Official Department or Portal Involved (if any):
 ---
 
 <BaseLayout
-  title={`Share a Societal Issue or Citizen Story | ${SITE.name} (${SITE.domain})`}
-  description="Suggest everyday societal issues, civic hurdles, or citizen guide topics across Odisha in English or Odia for Common Man Odisha."
+  title={`Contribute a Document, Story, or Citizen Issue | ${SITE.name} (${SITE.domain})`}
+  description="Upload a Microsoft Word (.docx/.doc) or PDF article, study guide, or societal story across Odisha in English or Odia for Common Man Odisha."
   lang="en"
   canonicalPath="/contribute/"
-  initialBodyLang="all"
+  initialBodyLang="en"
+  altHrefLang={{ lang: 'or', href: altHref }}
 >
   <main id="main-content">
     <section class="contrib-hero">
       <div class="container">
-        <div class="contrib-kicker">✍️ Citizen Voice · ନାଗରିକ ସହଭାଗିତା</div>
-        <h1 class="serif only-en">Share a Societal Issue or Citizen Story</h1>
-        <h2 class="odia only-or contrib-or-h">ଓଡ଼ିଶାର ସାମାଜିକ ସମସ୍ୟା କିମ୍ବା ନାଗରିକ କାହାଣୀ ଜଣାନ୍ତୁ</h2>
-        <p class="only-en">
-          Common Man Odisha grows stronger with the lived experiences of citizens across all 30
-          districts. Suggest a civic hurdle, everyday reality, or public-service topic that deserves
-          a thoughtful creative essay or a clear step-by-step bilingual guide.
-        </p>
-        <p class="odia only-or">
-          ଓଡ଼ିଶାର ୩୦ଟି ଜିଲ୍ଲାର ସାଧାରଣ ନାଗରିକଙ୍କ ବାସ୍ତବ ଅଭିଜ୍ଞତା ଏହି ପ୍ଲାଟଫର୍ମର ଶକ୍ତି। ସୃଜନଶୀଳ ଲେଖା କିମ୍ବା
-          ସରଳ ସରକାରୀ ସେବା ମାର୍ଗଦର୍ଶିକା ପାଇଁ ଯେକୌଣସି ବିଷୟ ଆମକୁ ପ୍ରସ୍ତାବ ଦିଅନ୍ତୁ।
-        </p>
+        <div class="contrib-hero-top">
+          <div>
+            <div class="contrib-kicker">✍️ Citizen Voice · Direct Editorial Upload</div>
+            <h1 class="serif">Contribute an Article, Guide, or Citizen Story</h1>
+            <p>
+              Common Man Odisha grows stronger with the lived experiences and research of citizens
+              across all 30 districts. Upload your English or Odia write-up directly as a
+              <strong>Microsoft Word (.docx / .doc — preferred)</strong> or <strong>PDF (.pdf)</strong>
+              document, or share a topic tip with our editorial desk.
+            </p>
+          </div>
+          <div class="contrib-hero-actions">
+            <a href="#upload-document" class="btn btn-accent">📤 Upload Word / PDF Document</a>
+            <a href="/or/contribute/" class="btn btn-ghost contrib-lang-btn odia">ଓଡ଼ିଆରେ ପଠାନ୍ତୁ →</a>
+          </div>
+        </div>
       </div>
     </section>
 
-    <section class="section">
+    <!-- Primary On-Site Document Upload Section -->
+    <section class="section" id="upload-document">
+      <div class="container">
+        <PublicDocumentUploadForm
+          lang="en"
+          sourcePage="/contribute/"
+          idPrefix="contrib-en"
+        />
+      </div>
+    </section>
+
+    <section class="section section-alt">
       <div class="container">
         <div class="grid-2">
           <!-- What to Share -->
           <div class="card">
-            <span class="sec-kicker">Guidelines · ନିୟମାବଳୀ</span>
-            <h2 class="serif only-en" style="margin:0 0 0.75rem;">What You Can Suggest</h2>
-            <h2 class="odia only-or-when-or" style="margin:0 0 0.75rem;">ଆପଣ କ’ଣ ପ୍ରସ୍ତାବ ଦେଇପାରିବେ</h2>
-
-            <ul class="guide-list only-en">
+            <span class="sec-kicker">Guidelines</span>
+            <h2 class="serif" style="margin:0 0 0.75rem;">What You Can Contribute</h2>
+            <ul class="guide-list">
               <li>
-                <strong>Everyday Societal Issues:</strong> Rural/urban education, local livelihoods,
-                cultural preservation, public infrastructure, and youth perspectives across Odisha.
+                <strong>Everyday Societal Issues &amp; Creative Essays:</strong> Rural/urban education,
+                local livelihoods, cultural preservation, public infrastructure, and youth perspectives
+                across Odisha.
               </li>
               <li>
-                <strong>Public Service Hurdles:</strong> Confusing portal steps (Jana Sunani,
-                Bhulekh, e-District, RTI, ration card, pension) that need a plain-language guide.
+                <strong>Public Service Step-by-Step Guides:</strong> Practical walkthroughs for Jana
+                Sunani, Bhulekh, e-District, RTI, ration card, pension, scholarships, and exam prep.
               </li>
               <li>
-                <strong>Cyber Scam Alerts:</strong> New UPI, SMS, or impersonation tricks so other
-                families can stay safe.
-              </li>
-            </ul>
-
-            <ul class="guide-list odia only-or">
-              <li>
-                <strong>ସାମାଜିକ ବିଷୟ:</strong> ଓଡ଼ିଶାର ଶିକ୍ଷା, ଜୀବିକା, ଭାଷା-ସଂସ୍କୃତି ଏବଂ ସାଧାରଣ ମଣିଷର
-                ଦୈନନ୍ଦିନ ଜୀବନର କାହାଣୀ।
+                <strong>Cyber Scam Alerts:</strong> Verified awareness notes on new UPI, SMS, or
+                impersonation tricks so Odisha families stay protected.
               </li>
               <li>
-                <strong>ସରକାରୀ ସେବା ମାର୍ଗଦର୍ଶିକା:</strong> ଜନ ଶୁଣାଣି, ଭୂଲେଖ, ଇ-ଡିଷ୍ଟ୍ରିକ୍ଟ, RTI କିମ୍ବା
-                ରାସନ କାର୍ଡ ସମ୍ବନ୍ଧୀୟ ସରଳ ତଥ୍ୟ।
-              </li>
-              <li>
-                <strong>ସାଇବର ସତର୍କତା:</strong> ନୂଆ UPI କିମ୍ବା ଫୋନ୍ ଠକେଇ ବିଷୟରେ ସଚେତନତା।
+                <strong>Recommended Format:</strong> Please upload an editable
+                <strong>Microsoft Word (.docx or .doc)</strong> file whenever possible so we can
+                review, verify links, and publish cleanly in English &amp; Odia. PDF (.pdf) files up
+                to 5 MB are also accepted.
               </li>
             </ul>
           </div>
 
-          <!-- Privacy Reminder & Action Card -->
+          <!-- Privacy Reminder & Email Fallback -->
           <div class="card privacy-card">
-            <span class="privacy-badge">🔒 Strict Privacy Reminder · ଗୋପନୀୟତା ସତର୍କତା</span>
-            <h2 class="serif only-en" style="margin:0.5rem 0 0.65rem;">Protect Your Personal Data</h2>
-            <h2 class="odia only-or-when-or" style="margin:0.5rem 0 0.65rem;">ନିଜ ବ୍ୟକ୍ତିଗତ ତଥ୍ୟ ସୁରକ୍ଷିତ ରଖନ୍ତୁ</h2>
-
-            <p class="only-en" style="margin:0 0 0.65rem;color:var(--muted);">
+            <span class="privacy-badge">🔒 Strict Privacy Reminder</span>
+            <h2 class="serif" style="margin:0.5rem 0 0.65rem;">Protect Your Personal Data</h2>
+            <p style="margin:0 0 0.75rem;color:var(--muted);">
               Please <strong>NEVER</strong> include your Aadhaar number, PAN, OTP, UPI PIN, bank
-              account number, or passwords in any message. Common Man Odisha is an independent
-              editorial platform and cannot process official complaints on behalf of the government.
+              account number, or passwords in any uploaded file or note. Common Man Odisha is an
+              independent editorial platform and cannot process official complaints on behalf of the
+              government. For urgent help, dial <strong>1930</strong> (Cyber Fraud) or
+              <strong>155335</strong> (Jana Sunani).
             </p>
-            <p class="odia only-or" style="margin:0 0 1.15rem;color:var(--muted);">
-              ଦୟାକରି କୌଣସି ବାର୍ତ୍ତାରେ ନିଜର <strong>ଆଧାର ନମ୍ବର, PAN, OTP, UPI PIN, ବ୍ୟାଙ୍କ ଖାତା କିମ୍ବା
-              ପାସୱାର୍ଡ</strong> କେବେବି ଲେଖନ୍ତୁ ନାହିଁ। ଜରୁରୀ ଅଭିଯୋଗ ପାଇଁ ସିଧାସଳଖ <strong>1930</strong> କିମ୍ବା
-              <strong>155335</strong> ରେ କଲ୍ କରନ୍ତୁ।
+            <p style="margin:0 0 1rem;font-size:0.86rem;color:var(--muted);">
+              Prefer sending a short topic idea without a document? You can also copy the structured
+              tip template below and email our desk:
             </p>
-
             <div class="contrib-actions">
               <a
                 href={SITE.contributeUrl}
-                class="btn btn-accent"
+                class="btn btn-primary"
                 rel={SITE.contributeUrl.startsWith('http') ? 'noopener noreferrer' : undefined}
                 target={SITE.contributeUrl.startsWith('http') ? '_blank' : undefined}
               >
-                ✉️ <span class="only-en">{SITE.contributeCtaEn}</span>
-                <span class="odia only-or-when-or">{SITE.contributeCtaOr}</span>
+                ✉️ Email Editorial Desk
               </a>
-
               <button
                 type="button"
-                class="btn btn-primary"
+                class="btn btn-ghost"
                 data-share-copy={topicTemplate}
                 data-copied-label="Template Copied!"
               >
@@ -121,39 +127,26 @@ Official Department or Portal Involved (if any):
         <div class="grid-2" style="margin-top:1.4rem;">
           <div class="card">
             <h3 class="serif" style="margin:0 0 0.55rem;color:var(--ink-strong);">
-              Structured Tip Template
+              Structured Tip Template (Optional for Email Tips)
             </h3>
             <p style="margin:0 0 0.75rem;font-size:0.86rem;color:var(--muted);">
-              Use the “Copy Topic Template” button above to quickly format your suggestion before
-              sending:
+              Use the “Copy Topic Template” button above if you only want to email a short tip:
             </p>
             <pre class="template-box">{topicTemplate}</pre>
           </div>
 
           <div class="card rss-card">
-            <span class="sec-kicker">Stay Updated · ନିୟମିତ ଅପଡେଟ୍</span>
+            <span class="sec-kicker">Stay Updated</span>
             <h3 class="serif" style="margin:0 0 0.5rem;color:var(--ink-strong);">
               Follow New Essays &amp; Citizen Guides
             </h3>
-            <p class="only-en" style="margin:0 0 0.75rem;font-size:0.9rem;color:var(--muted);">
-              Subscribe via our bilingual RSS feed to receive every newly published English and Odia
-              article automatically in your favorite feed reader—no ads, no tracking.
-            </p>
-            <p class="odia only-or" style="margin:0 0 1.1rem;font-size:0.88rem;color:var(--muted);">
-              ନୂଆ ଓଡ଼ିଆ ଓ ଇଂରାଜୀ ଆଲେଖ୍ୟ ପ୍ରକାଶିତ ହେବା ମାତ୍ରେ ଜାଣିବା ପାଇଁ ଆମର RSS ଫିଡ୍ ସବସ୍କ୍ରାଇବ୍ କରନ୍ତୁ।
+            <p style="margin:0 0 0.9rem;font-size:0.9rem;color:var(--muted);">
+              Subscribe via our bilingual RSS feed or explore the community Reader Repository for
+              verified Odisha exam, scholarship, and public service resources.
             </p>
             <div class="contrib-actions">
               <a href={SITE.rssPath} class="btn btn-primary">📡 Subscribe via RSS</a>
-              {SITE.newsletterUrl && (
-                <a
-                  href={SITE.newsletterUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="btn btn-ghost"
-                >
-                  Join Newsletter ↗
-                </a>
-              )}
+              <a href="/en/reader-repository/" class="btn btn-ghost">📚 Reader Repository</a>
               <a href="/" class="btn btn-ghost">← Back to Homepage</a>
             </div>
           </div>
@@ -169,7 +162,7 @@ Official Department or Portal Involved (if any):
     overflow: hidden;
     background: linear-gradient(135deg, #06212a 0%, #093240 55%, #071e28 100%);
     color: #f8fafc;
-    padding: 3rem 0;
+    padding: 2.8rem 0;
     border-bottom: 3px solid var(--accent);
   }
   .contrib-hero::before {
@@ -185,25 +178,39 @@ Official Department or Portal Involved (if any):
     position: relative;
     z-index: 1;
   }
+  .contrib-hero-top {
+    display: flex;
+    flex-direction: column;
+    gap: 1.1rem;
+  }
   .contrib-kicker {
     font-size: 0.76rem;
     font-weight: 800;
     color: #99f6e4;
-    margin-bottom: 0.5rem;
+    margin-bottom: 0.45rem;
   }
   .contrib-hero h1 {
-    margin: 0 0 0.45rem;
-    font-size: clamp(1.75rem, 3.6vw, 2.55rem);
-  }
-  .contrib-or-h {
-    margin: 0 0 0.85rem;
-    font-size: clamp(1.1rem, 2.2vw, 1.45rem);
-    color: #fde68a;
+    margin: 0 0 0.5rem;
+    font-size: clamp(1.7rem, 3.6vw, 2.5rem);
   }
   .contrib-hero p {
-    margin: 0 0 0.5rem;
+    margin: 0;
     color: #cbd5e1;
-    max-width: 66ch;
+    max-width: 68ch;
+  }
+  .contrib-hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+  }
+  .contrib-lang-btn {
+    background: rgba(255, 255, 255, 0.1);
+    color: #f8fafc;
+    border-color: rgba(148, 163, 184, 0.35);
+  }
+  .contrib-lang-btn:hover {
+    border-color: #5eead4;
+    background: rgba(94, 234, 212, 0.16);
   }
   .guide-list {
     margin: 0;
@@ -249,10 +256,21 @@ Official Department or Portal Involved (if any):
     color: var(--ink);
     white-space: pre-wrap;
     overflow-x: auto;
+    max-width: 100%;
   }
   .rss-card {
     display: flex;
     flex-direction: column;
     justify-content: center;
+  }
+  @media (max-width: 640px) {
+    .contrib-hero {
+      padding: 2rem 0;
+    }
+    .contrib-hero-actions .btn,
+    .contrib-actions .btn {
+      width: 100%;
+      justify-content: center;
+    }
   }
 </style>

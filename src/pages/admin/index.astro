@@ -110,6 +110,11 @@ const articleCategories = Object.entries(CATEGORY_LABELS).map(([id, labels]) => 
             <div class="kpi-value" id="kpi-bcast30">0</div>
             <div class="kpi-sub" id="kpi-unsub">0 unsubscribed</div>
           </div>
+          <div class="kpi-card kpi-card-clickable" id="kpi-submissions-card" title="Open Reader Submissions">
+            <div class="kpi-label">Reader Submissions</div>
+            <div class="kpi-value" id="kpi-submissions">0</div>
+            <div class="kpi-sub" id="kpi-submissions-sub">Pending Word / PDF</div>
+          </div>
         </div>
 
         <!-- 5 Integrated Tabs -->
@@ -119,6 +124,7 @@ const articleCategories = Object.entries(CATEGORY_LABELS).map(([id, labels]) => 
           </button>
           <button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab="library">
             2. 📚 Content Library &amp; Drafts
+            <span id="tab-badge-submissions" class="tab-count-badge" hidden>0</span>
           </button>
           <button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab="email">
             3. ✉️ Email Broadcast Studio
@@ -426,7 +432,35 @@ const articleCategories = Object.entries(CATEGORY_LABELS).map(([id, labels]) => 
         <!-- TAB 2: CONTENT LIBRARY & DRAFTS                                     -->
         <!-- =================================================================== -->
         <div class="admin-panel" data-panel="library" hidden>
-          <div class="card">
+          <!-- Reader Document Submissions (Word / PDF) -->
+          <div class="card" id="reader-submissions-card">
+            <div class="section-bar">
+              <div>
+                <h2 class="studio-h2">📥 Reader Submissions (Word / PDF Uploads)</h2>
+                <p class="studio-sub" id="lib-submissions-summary">
+                  Review uploaded reader articles &amp; citizen guides. Word (.docx/.doc) files are highlighted in green for fast publishing.
+                </p>
+              </div>
+              <div class="sub-tools">
+                <select id="sub-status-filter" class="admin-select" aria-label="Filter submissions by status">
+                  <option value="all">All Statuses</option>
+                  <option value="new" selected>New / Pending</option>
+                  <option value="reviewed">Reviewed</option>
+                  <option value="published">Published</option>
+                  <option value="archived">Archived</option>
+                </select>
+                <select id="sub-format-filter" class="admin-select" aria-label="Filter submissions by file format">
+                  <option value="all">All Formats (Word + PDF)</option>
+                  <option value="word">Word Only (.docx / .doc)</option>
+                  <option value="pdf">PDF Only (.pdf)</option>
+                </select>
+                <button type="button" class="btn btn-ghost btn-sm" id="lib-refresh-submissions">↻ Refresh</button>
+              </div>
+            </div>
+            <div id="lib-submissions-list" class="admin-list"></div>
+          </div>
+
+          <div class="card" style="margin-top:1.15rem;">
             <div class="section-bar">
               <div>
                 <h2 class="studio-h2">🗂️ Saved D1 Drafts</h2>
@@ -1034,6 +1068,15 @@ const articleCategories = Object.entries(CATEGORY_LABELS).map(([id, labels]) => 
           setTxt('kpi-drafts', k.draftsCount ?? 0);
           setTxt('kpi-bcast30', k.broadcastsLast30d ?? 0);
           setTxt('kpi-unsub', `${k.unsubscribed ?? 0} unsubscribed`);
+
+          const pendingSubs = Number(k.pendingSubmissions ?? data.pendingSubmissions ?? 0);
+          setTxt('kpi-submissions', pendingSubs);
+          setTxt('kpi-submissions-sub', pendingSubs === 1 ? '1 new upload awaiting review' : `${pendingSubs} new awaiting review`);
+          const tabBadge = document.getElementById('tab-badge-submissions');
+          if (tabBadge) {
+            tabBadge.textContent = String(pendingSubs);
+            tabBadge.hidden = pendingSubs <= 0;
+          }
 
           renderLogsTable(data.recentBroadcasts || []);
         } catch (err) {
@@ -1891,6 +1934,173 @@ const articleCategories = Object.entries(CATEGORY_LABELS).map(([id, labels]) => 
       // -----------------------------------------------------------------------
       // TAB 2: CONTENT LIBRARY & DRAFTS
       // -----------------------------------------------------------------------
+      // -----------------------------------------------------------------------
+      // TAB 2: READER SUBMISSIONS (Word / PDF), DRAFTS & PUBLISHED LIBRARY
+      // -----------------------------------------------------------------------
+      const fmtFileBytes = (bytes) => {
+        const n = Number(bytes) || 0;
+        if (n < 1024) return `${n} B`;
+        if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+        return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+      };
+
+      const loadSubmissions = async () => {
+        const container = document.getElementById('lib-submissions-list');
+        const summaryEl = document.getElementById('lib-submissions-summary');
+        if (!container) return;
+        const status = document.getElementById('sub-status-filter')?.value || 'all';
+        const format = document.getElementById('sub-format-filter')?.value || 'all';
+        const qs = new URLSearchParams();
+        if (status !== 'all') qs.set('status', status);
+        if (format !== 'all') qs.set('format', format);
+
+        container.innerHTML = '<div class="empty-row">Loading reader submissions...</div>';
+        try {
+          const res = await apiFetch(`/api/admin/submissions${qs.toString() ? `?${qs.toString()}` : ''}`);
+          const data = await res.json();
+          if (!res.ok || !data.ok) throw new Error(data.error || 'Failed to load submissions');
+
+          const counts = data.counts || { new: 0, reviewed: 0, published: 0, archived: 0 };
+          if (summaryEl) {
+            summaryEl.textContent = `New: ${counts.new || 0} · Reviewed: ${counts.reviewed || 0} · Published: ${counts.published || 0} · Archived: ${counts.archived || 0}`;
+          }
+          const tabBadge = document.getElementById('tab-badge-submissions');
+          if (tabBadge) {
+            const pCnt = Number(counts.new || 0);
+            tabBadge.textContent = String(pCnt);
+            tabBadge.hidden = pCnt <= 0;
+          }
+          const kpiSubEl = document.getElementById('kpi-submissions');
+          if (kpiSubEl) kpiSubEl.textContent = String(counts.new || 0);
+
+          const rows = Array.isArray(data.submissions) ? data.submissions : [];
+          container.innerHTML = '';
+          if (rows.length === 0) {
+            container.innerHTML = '<div class="empty-row">No reader document submissions match this filter.</div>';
+            return;
+          }
+
+          rows.forEach((s) => {
+            const ext = String(s.file_ext || '').toLowerCase();
+            const isWord = ext === '.docx' || ext === '.doc';
+            const fileBadgeHtml = isWord
+              ? `<span class="file-badge-word">WORD (${escHtml(ext)})</span>`
+              : `<span class="file-badge-pdf">PDF (${escHtml(ext || '.pdf')})</span>`;
+            const langLabel = s.lang === 'or' ? 'ଓଡ଼ିଆ' : 'EN';
+
+            const row = document.createElement('div');
+            row.className = 'lib-row sub-item-row';
+            row.innerHTML = `
+              <div class="lib-row-main">
+                <div class="lib-row-title ${s.lang === 'or' ? 'odia' : ''}">
+                  ${fileBadgeHtml}
+                  <span class="mini-tag ${s.lang === 'or' ? 'odia' : ''}">${langLabel}</span>
+                  <strong>${escHtml(s.title)}</strong>
+                </div>
+                <div class="lib-row-meta">
+                  <strong>${escHtml(s.contributor_name)}</strong>
+                  (<a href="mailto:${escHtml(s.contributor_email)}" class="sub-mail-link">${escHtml(s.contributor_email)}</a>)
+                  · <code>${escHtml(s.file_name)}</code> (${escHtml(fmtFileBytes(s.file_size))})
+                  · Source: <code>${escHtml(s.source_page || '/contribute/')}</code>
+                  ${s.category ? ` · ${escHtml(s.category)}` : ''}
+                  · ${escHtml(fmtDate(s.created_at))}
+                </div>
+                ${s.notes ? `<div class="sub-note-preview">${escHtml(s.notes)}</div>` : ''}
+              </div>
+              <div class="lib-row-actions">
+                <select class="admin-select sub-status-select" data-act="status" aria-label="Submission status">
+                  <option value="new" ${s.status === 'new' ? 'selected' : ''}>New</option>
+                  <option value="reviewed" ${s.status === 'reviewed' ? 'selected' : ''}>Reviewed</option>
+                  <option value="published" ${s.status === 'published' ? 'selected' : ''}>Published</option>
+                  <option value="archived" ${s.status === 'archived' ? 'selected' : ''}>Archived</option>
+                </select>
+                <button type="button" class="btn btn-primary btn-sm" data-act="download">⬇ Download File</button>
+                <button type="button" class="btn btn-danger btn-sm" data-act="del">Delete</button>
+              </div>
+            `;
+
+            row.querySelector('[data-act="status"]')?.addEventListener('change', async (ev) => {
+              const nextStatus = ev.target.value;
+              try {
+                const r = await apiFetch(`/api/admin/submissions/${s.id}`, {
+                  method: 'PATCH',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ status: nextStatus }),
+                });
+                const d = await r.json();
+                if (!r.ok || !d.ok) throw new Error(d.error || 'Status update failed');
+                showToast(`Submission #${s.id} marked as ${nextStatus}.`);
+                loadSubmissions();
+                loadOverview();
+              } catch (err) {
+                showToast(err.message || 'Status update failed', 'err');
+              }
+            });
+
+            row.querySelector('[data-act="download"]')?.addEventListener('click', async (ev) => {
+              const btn = ev.currentTarget;
+              btn.disabled = true;
+              const prevTxt = btn.textContent;
+              btn.textContent = 'Downloading...';
+              try {
+                const r = await apiFetch(`/api/admin/submissions/${s.id}/download`);
+                if (!r.ok) {
+                  const errData = await r.json().catch(() => ({}));
+                  throw new Error(errData.error || `Download failed (${r.status})`);
+                }
+                const blob = await r.blob();
+                const objUrl = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = objUrl;
+                a.download = s.file_name || `submission-${s.id}${ext || '.docx'}`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(objUrl), 4000);
+                showToast(`Downloaded ${s.file_name}`);
+              } catch (err) {
+                showToast(err.message || 'Download failed', 'err');
+              } finally {
+                btn.disabled = false;
+                btn.textContent = prevTxt;
+              }
+            });
+
+            row.querySelector('[data-act="del"]')?.addEventListener('click', async () => {
+              const ok = await askConfirm(
+                'Delete Reader Submission',
+                `<p>Permanently delete submission <strong>#${s.id} — ${escHtml(s.title)}</strong> and its uploaded file (<code>${escHtml(s.file_name)}</code>)?</p>`,
+                'Delete Permanently',
+                true
+              );
+              if (!ok) return;
+              try {
+                const r = await apiFetch(`/api/admin/submissions/${s.id}`, { method: 'DELETE' });
+                const d = await r.json();
+                if (!r.ok || !d.ok) throw new Error(d.error || 'Delete failed');
+                showToast(`Deleted submission #${s.id}.`);
+                loadSubmissions();
+                loadOverview();
+              } catch (err) {
+                showToast(err.message || 'Delete failed', 'err');
+              }
+            });
+
+            container.appendChild(row);
+          });
+        } catch (err) {
+          container.innerHTML = `<div class="empty-row">${escHtml(err.message || 'Failed to load submissions.')}</div>`;
+        }
+      };
+
+      document.getElementById('sub-status-filter')?.addEventListener('change', loadSubmissions);
+      document.getElementById('sub-format-filter')?.addEventListener('change', loadSubmissions);
+      document.getElementById('lib-refresh-submissions')?.addEventListener('click', loadSubmissions);
+      document.getElementById('kpi-submissions-card')?.addEventListener('click', () => {
+        switchTab('library');
+        document.getElementById('reader-submissions-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+
       const loadDrafts = async () => {
         const container = document.getElementById('lib-drafts-list');
         if (!container) return;
@@ -2646,6 +2856,7 @@ const articleCategories = Object.entries(CATEGORY_LABELS).map(([id, labels]) => 
           p.hidden = p.getAttribute('data-panel') !== tabName;
         });
         if (tabName === 'library') {
+          loadSubmissions();
           loadDrafts();
           loadPublishedFromGithub();
         } else if (tabName === 'email') {
@@ -2666,6 +2877,7 @@ const articleCategories = Object.entries(CATEGORY_LABELS).map(([id, labels]) => 
       document.getElementById('admin-refresh-all')?.addEventListener('click', () => {
         loadOverview();
         loadDeployStatus();
+        if (state.activeTab === 'library') loadSubmissions();
         showToast('Synced system health, KPIs & deploy status.');
       });
 
@@ -2811,9 +3023,77 @@ const articleCategories = Object.entries(CATEGORY_LABELS).map(([id, labels]) => 
 
   .kpi-strip {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 0.75rem;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.7rem;
     margin-bottom: 1.1rem;
+  }
+  .kpi-card-clickable {
+    cursor: pointer;
+    transition: border-color 0.15s ease, transform 0.15s ease;
+  }
+  .kpi-card-clickable:hover {
+    border-color: var(--primary);
+    transform: translateY(-1px);
+  }
+  .tab-count-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 0.4rem;
+    margin-left: 0.38rem;
+    border-radius: 999px;
+    background: #059669;
+    color: #ffffff;
+    font-size: 0.7rem;
+    font-weight: 800;
+    line-height: 1;
+  }
+  :global(.file-badge-word) {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.16rem 0.52rem;
+    border-radius: 999px;
+    background: #dcfce7;
+    color: #166534;
+    border: 1px solid #86efac;
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+  }
+  :global(.file-badge-pdf) {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.16rem 0.52rem;
+    border-radius: 999px;
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fcd34d;
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+  }
+  :global(.sub-note-preview) {
+    margin-top: 0.4rem;
+    padding: 0.45rem 0.65rem;
+    border-radius: 8px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    font-size: 0.8rem;
+    color: var(--muted);
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  :global(.sub-mail-link) {
+    color: var(--primary);
+    text-decoration: underline;
+  }
+  :global(.sub-status-select) {
+    min-width: 112px;
+    font-size: 0.78rem;
+    padding: 0.35rem 0.55rem;
   }
   .kpi-card {
     background: var(--surface);

@@ -1,0 +1,266 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PublicDocumentUploadForm from '../../components/PublicDocumentUploadForm.astro';
+import { SITE } from '../../config/site';
+
+const altHref = new URL('/contribute/', SITE.url).toString();
+
+const topicTemplateOr = `Common Man Odisha — ଲେଖା / ନାଗରିକ ବିଷୟ ପ୍ରସ୍ତାବ
+--------------------------------------------------
+ଜିଲ୍ଲା / ବ୍ଲକ୍: 
+ବିଷୟ / ସାମାଜିକ ସମସ୍ୟା: 
+ଭାଷା (ଓଡ଼ିଆ / ଇଂରାଜୀ / ଉଭୟ): 
+ସଂକ୍ଷିପ୍ତ ପୃଷ୍ଠଭୂମି (୩–୫ ଧାଡ଼ି): 
+ସମ୍ପୃକ୍ତ ସରକାରୀ ବିଭାଗ କିମ୍ବା ପୋର୍ଟାଲ୍ (ଯଦି ଥାଏ): 
+
+[ଗୋପନୀୟତା ଯାଞ୍ଚ: ମୁଁ କୌଣସି ଆଧାର ନମ୍ବର, OTP, ବ୍ୟାଙ୍କ ଖାତା କିମ୍ବା ପାସୱାର୍ଡ ଏଥିରେ ଲେଖିନାହିଁ।]`;
+---
+
+<BaseLayout
+  title={`ଆଲେଖ୍ୟ କିମ୍ବା ଡକ୍ୟୁମେଣ୍ଟ୍ ପଠାନ୍ତୁ (Contribute) | ${SITE.name} (${SITE.domain})`}
+  description="ଓଡ଼ିଶାର ସାମାଜିକ ବିଷୟ, ନାଗରିକ ମାର୍ଗଦର୍ଶିକା କିମ୍ବା ସୃଜନଶୀଳ ଲେଖା Microsoft Word (.docx/.doc) କିମ୍ବା PDF (.pdf) ଫର୍ମାଟ୍‌ରେ Common Man Odisha କୁ ସିଧାସଳଖ ଅପଲୋଡ୍ କରନ୍ତୁ।"
+  lang="or"
+  canonicalPath="/or/contribute/"
+  initialBodyLang="or"
+  altHrefLang={{ lang: 'en', href: altHref }}
+>
+  <main id="main-content" class="odia">
+    <section class="contrib-hero">
+      <div class="container">
+        <div class="contrib-hero-top">
+          <div>
+            <div class="contrib-kicker">✍️ ନାଗରିକ ସହଭାଗିତା · ସିଧାସଳଖ ଡକ୍ୟୁମେଣ୍ଟ୍ ଦାଖଲ</div>
+            <h1 class="odia">ଓଡ଼ିଶାର ସାମାଜିକ ବିଷୟ, ମାର୍ଗଦର୍ଶିକା କିମ୍ବା ଲେଖା ପଠାନ୍ତୁ</h1>
+            <p>
+              ଓଡ଼ିଶାର ୩୦ଟି ଜିଲ୍ଲାର ସାଧାରଣ ନାଗରିକ, ଛାତ୍ରଛାତ୍ରୀ ଏବଂ ଲେଖକଙ୍କ ବାସ୍ତବ ଅଭିଜ୍ଞତା ଏହି ମଞ୍ଚର
+              ଶକ୍ତି। ଆପଣଙ୍କ ଓଡ଼ିଆ କିମ୍ବା ଇଂରାଜୀ ଆଲେଖ୍ୟ ସିଧାସଳଖ
+              <strong>Microsoft Word (.docx / .doc — ପସନ୍ଦଯୋଗ୍ୟ)</strong> କିମ୍ବା
+              <strong>PDF (.pdf)</strong> ଫାଇଲ୍ ମାଧ୍ୟମରେ ଏଠାରେ ଅପଲୋଡ୍ କରନ୍ତୁ।
+            </p>
+          </div>
+          <div class="contrib-hero-actions">
+            <a href="#upload-document" class="btn btn-accent">📤 Word / PDF ଫାଇଲ୍ ଅପଲୋଡ୍ କରନ୍ତୁ</a>
+            <a href="/contribute/" class="btn btn-ghost contrib-lang-btn">View in English →</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Primary On-Site Document Upload Section (Odia) -->
+    <section class="section" id="upload-document">
+      <div class="container">
+        <PublicDocumentUploadForm
+          lang="or"
+          sourcePage="/or/contribute/"
+          idPrefix="contrib-or"
+        />
+      </div>
+    </section>
+
+    <section class="section section-alt">
+      <div class="container">
+        <div class="grid-2">
+          <!-- Guidelines (Odia) -->
+          <div class="card">
+            <span class="sec-kicker">ନିୟମାବଳୀ</span>
+            <h2 class="odia" style="margin:0 0 0.75rem;">ଆପଣ କ’ଣ ପଠାଇପାରିବେ</h2>
+            <ul class="guide-list">
+              <li>
+                <strong>ସାମାଜିକ ବିଷୟ ଓ ସୃଜନଶୀଳ ଲେଖା:</strong> ଓଡ଼ିଶାର ଶିକ୍ଷା, ଜୀବିକା, ଭାଷା-ସଂସ୍କୃତି,
+                ଗ୍ରାମୀଣ ଓ ସହରାଞ୍ଚଳ ବାସ୍ତବତା ଏବଂ ଯୁବପିଢ଼ିର ଚିନ୍ତାଧାରା।
+              </li>
+              <li>
+                <strong>ସରକାରୀ ସେବା ମାର୍ଗଦର୍ଶିକା:</strong> ଜନ ଶୁଣାଣି, ଭୂଲେଖ, ଇ-ଡିଷ୍ଟ୍ରିକ୍ଟ, RTI,
+                ରାସନ କାର୍ଡ, ଭତ୍ତା, ଛାତ୍ରବୃତ୍ତି ଏବଂ ପରୀକ୍ଷା ପ୍ରସ୍ତୁତି ସମ୍ବନ୍ଧୀୟ ସରଳ ତଥ୍ୟ।
+              </li>
+              <li>
+                <strong>ସାଇବର ସତର୍କତା:</strong> ନୂଆ UPI, SMS କିମ୍ବା ଫୋନ୍ ଠକେଇରୁ ସୁରକ୍ଷିତ ରହିବା ପାଇଁ
+                ସଚେତନତା ଟିପ୍ପଣୀ।
+              </li>
+              <li>
+                <strong>ପସନ୍ଦଯୋଗ୍ୟ ଫାଇଲ୍ ଫର୍ମାଟ୍:</strong> ସମ୍ଭବ ହେଲେ ଏଡିଟ୍ ହୋଇପାରୁଥିବା
+                <strong>Microsoft Word (.docx କିମ୍ବା .doc)</strong> ଫାଇଲ୍ ଅପଲୋଡ୍ କରନ୍ତୁ — ଏହା ଶୀଘ୍ର
+                ସମ୍ପାଦନା ଓ ପ୍ରକାଶ କରିବାରେ ସାହାଯ୍ୟ କରେ। ସର୍ବାଧିକ 5 MB ପର୍ଯ୍ୟନ୍ତ PDF (.pdf) ମଧ୍ୟ ଗ୍ରହଣୀୟ।
+              </li>
+            </ul>
+          </div>
+
+          <!-- Privacy Reminder & Email Fallback (Odia) -->
+          <div class="card privacy-card">
+            <span class="privacy-badge">🔒 ଗୋପନୀୟତା ସତର୍କତା</span>
+            <h2 class="odia" style="margin:0.5rem 0 0.65rem;">ନିଜ ବ୍ୟକ୍ତିଗତ ତଥ୍ୟ ସୁରକ୍ଷିତ ରଖନ୍ତୁ</h2>
+            <p style="margin:0 0 0.75rem;color:var(--muted);">
+              ଦୟାକରି କୌଣସି ଅପଲୋଡ୍ ଫାଇଲ୍ କିମ୍ବା ବାର୍ତ୍ତାରେ ନିଜର <strong>ଆଧାର ନମ୍ବର, PAN, OTP, UPI PIN,
+              ବ୍ୟାଙ୍କ ଖାତା କିମ୍ବା ପାସୱାର୍ଡ</strong> କେବେବି ଲେଖନ୍ତୁ ନାହିଁ। ଜରୁରୀ ଅଭିଯୋଗ ପାଇଁ ସିଧାସଳଖ
+              <strong>1930</strong> (ସାଇବର ଠକେଇ) କିମ୍ବା <strong>155335</strong> (ଜନ ଶୁଣାଣି) ରେ କଲ୍ କରନ୍ତୁ।
+            </p>
+            <p style="margin:0 0 1rem;font-size:0.86rem;color:var(--muted);">
+              ଫାଇଲ୍ ବିନା କେବଳ ଏକ ଛୋଟ ବିଷୟ ପ୍ରସ୍ତାବ ପଠାଇବାକୁ ଚାହୁଁଥିଲେ, ତଳେ ଥିବା ଟେମ୍ପଲେଟ୍ କପି କରି
+              ଇମେଲ୍ ମଧ୍ୟ କରିପାରିବେ:
+            </p>
+            <div class="contrib-actions">
+              <a
+                href={SITE.contributeUrl}
+                class="btn btn-primary"
+                rel={SITE.contributeUrl.startsWith('http') ? 'noopener noreferrer' : undefined}
+                target={SITE.contributeUrl.startsWith('http') ? '_blank' : undefined}
+              >
+                ✉️ ସମ୍ପାଦକଙ୍କୁ ଇମେଲ୍ କରନ୍ତୁ
+              </a>
+              <button
+                type="button"
+                class="btn btn-ghost"
+                data-share-copy={topicTemplateOr}
+                data-copied-label="ଟେମ୍ପଲେଟ୍ କପି ହେଲା!"
+              >
+                📋 ଟେମ୍ପଲେଟ୍ କପି କରନ୍ତୁ
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-2" style="margin-top:1.4rem;">
+          <div class="card">
+            <h3 class="odia" style="margin:0 0 0.55rem;color:var(--ink-strong);">
+              ସରଳ ପ୍ରସ୍ତାବ ଟେମ୍ପଲେଟ୍ (ଇମେଲ୍ ପାଇଁ ଇଚ୍ଛାଧୀନ)
+            </h3>
+            <pre class="template-box odia">{topicTemplateOr}</pre>
+          </div>
+
+          <div class="card rss-card">
+            <span class="sec-kicker">ନିୟମିତ ଅପଡେଟ୍</span>
+            <h3 class="odia" style="margin:0 0 0.5rem;color:var(--ink-strong);">
+              ନୂଆ ଓଡ଼ିଆ ଆଲେଖ୍ୟ ଓ ନାଗରିକ ମାର୍ଗଦର୍ଶିକା ପଢ଼ନ୍ତୁ
+            </h3>
+            <p style="margin:0 0 0.9rem;font-size:0.9rem;color:var(--muted);">
+              ନୂଆ ଲେଖା ପ୍ରକାଶିତ ହେବା ମାତ୍ରେ ଜାଣିବା ପାଇଁ ଆମର RSS ଫିଡ୍ ସବସ୍କ୍ରାଇବ୍ କରନ୍ତୁ କିମ୍ବା
+              ପାଠକ ଭଣ୍ଡାରରେ ଯାଞ୍ଚିତ ସରକାରୀ ଓ ଅଧ୍ୟୟନ ଲିଙ୍କ୍ ଦେଖନ୍ତୁ।
+            </p>
+            <div class="contrib-actions">
+              <a href={SITE.rssPath} class="btn btn-primary">📡 RSS ସବସ୍କ୍ରାଇବ୍ କରନ୍ତୁ</a>
+              <a href="/or/reader-repository/" class="btn btn-ghost">📚 ପାଠକ ଭଣ୍ଡାର</a>
+              <a href="/or/" class="btn btn-ghost">← ମୂଳ ପୃଷ୍ଠା</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</BaseLayout>
+
+<style>
+  .contrib-hero {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(135deg, #06212a 0%, #093240 55%, #071e28 100%);
+    color: #f8fafc;
+    padding: 2.8rem 0;
+    border-bottom: 3px solid var(--accent);
+  }
+  .contrib-hero::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: var(--odisha-hero-motif);
+    background-size: 160px 160px;
+    background-repeat: repeat;
+    pointer-events: none;
+  }
+  .contrib-hero .container {
+    position: relative;
+    z-index: 1;
+  }
+  .contrib-hero-top {
+    display: flex;
+    flex-direction: column;
+    gap: 1.1rem;
+  }
+  .contrib-kicker {
+    font-size: 0.78rem;
+    font-weight: 800;
+    color: #99f6e4;
+    margin-bottom: 0.45rem;
+  }
+  .contrib-hero h1 {
+    margin: 0 0 0.55rem;
+    font-size: clamp(1.6rem, 3.4vw, 2.35rem);
+    line-height: 1.3;
+  }
+  .contrib-hero p {
+    margin: 0;
+    color: #cbd5e1;
+    max-width: 68ch;
+  }
+  .contrib-hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+  }
+  .contrib-lang-btn {
+    background: rgba(255, 255, 255, 0.1);
+    color: #f8fafc;
+    border-color: rgba(148, 163, 184, 0.35);
+  }
+  .contrib-lang-btn:hover {
+    border-color: #5eead4;
+    background: rgba(94, 234, 212, 0.16);
+  }
+  .guide-list {
+    margin: 0;
+    padding-left: 1.2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    font-size: 0.92rem;
+    color: var(--muted);
+  }
+  .guide-list strong {
+    color: var(--ink-strong);
+  }
+  .privacy-card {
+    border-left: 4px solid var(--danger);
+    background: linear-gradient(135deg, var(--danger-soft), var(--surface) 42%);
+  }
+  .privacy-badge {
+    display: inline-block;
+    font-size: 0.74rem;
+    font-weight: 800;
+    color: var(--danger);
+    background: var(--danger-soft);
+    padding: 0.22rem 0.65rem;
+    border-radius: 999px;
+  }
+  .contrib-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+  .template-box {
+    margin: 0;
+    padding: 0.95rem 1.05rem;
+    border-radius: 12px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    font-size: 0.82rem;
+    line-height: 1.65;
+    color: var(--ink);
+    white-space: pre-wrap;
+    overflow-x: auto;
+    max-width: 100%;
+  }
+  .rss-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  @media (max-width: 640px) {
+    .contrib-hero {
+      padding: 2rem 0;
+    }
+    .contrib-hero-actions .btn,
+    .contrib-actions .btn {
+      width: 100%;
+      justify-content: center;
+    }
+  }
+</style>

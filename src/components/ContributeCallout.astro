@@ -33,8 +33,8 @@ const { lang = 'all', compact = false } = Astro.props;
       </div>
 
       <div class="callout-actions">
-        <a href="/contribute/" class="btn btn-accent">
-          {lang === 'or' ? 'ବିଷୟ ପ୍ରସ୍ତାବ ଦିଅନ୍ତୁ →' : 'Share a Story or Issue →'}
+        <a href={lang === 'or' ? '/or/contribute/' : '/contribute/'} class="btn btn-accent">
+          {lang === 'or' ? 'ଆଲେଖ୍ୟ / Word ଫାଇଲ୍ ପଠାନ୍ତୁ →' : 'Share a Story or Upload Word/PDF →'}
         </a>
       </div>
     </div>

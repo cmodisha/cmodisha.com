@@ -1,0 +1,846 @@
+---
+interface Props {
+  lang?: 'en' | 'or';
+  sourcePage: string;
+  idPrefix?: string;
+  headingEn?: string;
+  headingOr?: string;
+  subheadingEn?: string;
+  subheadingOr?: string;
+}
+
+const {
+  lang = 'en',
+  sourcePage,
+  idPrefix = 'doc-upload',
+  headingEn = 'Submit Your Article, Guide, or Citizen Document',
+  headingOr = 'ଆପଣଙ୍କ ଆଲେଖ୍ୟ, ମାର୍ଗଦର୍ଶିକା କିମ୍ବା ନାଗରିକ ଡକ୍ୟୁମେଣ୍ଟ୍ ଅପଲୋଡ୍ କରନ୍ତୁ',
+  subheadingEn = 'Upload your English or Odia write-up directly to the Common Man Odisha editorial desk. Only Microsoft Word (.docx, .doc) and PDF (.pdf) files up to 5 MB are accepted.',
+  subheadingOr = 'ଆପଣଙ୍କ ଓଡ଼ିଆ କିମ୍ବା ଇଂରାଜୀ ଲେଖା ସିଧାସଳଖ Common Man Odisha ସମ୍ପାଦକୀୟ ଡେସ୍କକୁ ପଠାନ୍ତୁ। କେବଳ Microsoft Word (.docx, .doc) ଏବଂ PDF (.pdf) ଫାଇଲ୍ (ସର୍ବାଧିକ 5 MB) ଗ୍ରହଣ କରାଯାଏ।',
+} = Astro.props;
+
+const isOr = lang === 'or';
+
+const categories = [
+  { id: 'citizen-story', en: 'Citizen Story / Societal Essay', or: 'ନାଗରିକ କାହାଣୀ / ସାମାଜିକ ପ୍ରବନ୍ଧ' },
+  { id: 'welfare-schemes', en: 'Government Schemes & Welfare', or: 'ସରକାରୀ ଯୋଜନା ଓ କଲ୍ୟାଣ' },
+  { id: 'citizen-services', en: 'Public Services & Portal Guides', or: 'ନାଗରିକ ସେବା ଓ ପୋର୍ଟାଲ୍ ଗାଇଡ୍' },
+  { id: 'education-exams', en: 'Education, Scholarships & Exams', or: 'ଶିକ୍ଷା, ଛାତ୍ରବୃତ୍ତି ଓ ପରୀକ୍ଷା' },
+  { id: 'cyber-safety', en: 'Cyber Safety & Scam Awareness', or: 'ସାଇବର ସୁରକ୍ଷା ଓ ଠକେଇ ସଚେତନତା' },
+  { id: 'culture-heritage', en: 'Odisha Culture, Literature & Heritage', or: 'ଓଡ଼ିଶା ସଂସ୍କୃତି, ସାହିତ୍ୟ ଓ ଐତିହ୍ୟ' },
+  { id: 'agriculture-livelihoods', en: 'Agriculture & Local Livelihoods', or: 'କୃଷି ଓ ଜୀବିକା' },
+  { id: 'health-disaster', en: 'Health Alerts & Disaster Preparedness', or: 'ସ୍ୱାସ୍ଥ୍ୟ ସତର୍କତା ଓ ବିପର୍ଯ୍ୟୟ ପ୍ରସ୍ତୁତି' },
+  { id: 'other', en: 'Other Odisha Topic', or: 'ଅନ୍ୟାନ୍ୟ ଓଡ଼ିଶା ସମ୍ବନ୍ଧୀୟ ବିଷୟ' },
+];
+
+const fileAccept =
+  '.docx,.doc,.pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword,application/pdf';
+---
+
+<section
+  class={`doc-upload-card card ${isOr ? 'odia' : ''}`}
+  data-doc-upload-root
+  data-lang={lang}
+  data-source-page={sourcePage}
+>
+  <div class="du-head">
+    <span class="sec-kicker">
+      {isOr ? '📄 ସିଧାସଳଖ ଡକ୍ୟୁମେଣ୍ଟ୍ ଦାଖଲ · Word / PDF' : '📄 Direct Editorial Upload · Word / PDF'}
+    </span>
+    <h2 class={isOr ? 'odia du-title' : 'serif du-title'}>
+      {isOr ? headingOr : headingEn}
+    </h2>
+    <p class="du-lead">
+      {isOr ? subheadingOr : subheadingEn}
+    </p>
+  </div>
+
+  <!-- Word-First Encouragement Callout -->
+  <div class="du-word-callout" role="note">
+    <span class="du-word-badge">
+      {isOr ? '★ ପସନ୍ଦଯୋଗ୍ୟ: Word (.docx / .doc)' : '★ Preferred: Microsoft Word (.docx / .doc)'}
+    </span>
+    <p class="du-word-copy">
+      {isOr
+        ? 'ପସନ୍ଦଯୋଗ୍ୟ: Microsoft Word (.docx / .doc) — ଏହା ଆମକୁ ଆପଣଙ୍କ ଓଡ଼ିଆ କିମ୍ବା ଇଂରାଜୀ ଲେଖାକୁ ଶୀଘ୍ର ଯାଞ୍ଚ, ସମ୍ପାଦନା ଏବଂ ପ୍ରକାଶ କରିବାରେ ବହୁତ ସାହାଯ୍ୟ କରେ। PDF (.pdf) ଫାଇଲ୍ ମଧ୍ୟ ଗ୍ରହଣୀୟ।'
+        : 'Preferred: Microsoft Word (.docx / .doc) — helps us review, format, and publish your English/Odia piece much faster. PDF (.pdf) is also accepted.'}
+    </p>
+  </div>
+
+  <form class="du-form" data-du-form novalidate>
+    <!-- Anti-spam honeypot -->
+    <div class="du-hp" aria-hidden="true">
+      <label>
+        Website
+        <input type="text" name="website" tabindex="-1" autocomplete="off" />
+      </label>
+    </div>
+
+    <div class="du-grid-2">
+      <label class="du-field" for={`${idPrefix}-name`}>
+        <span>{isOr ? 'ଆପଣଙ୍କ ନାମ *' : 'Your Name *'}</span>
+        <input
+          id={`${idPrefix}-name`}
+          type="text"
+          name="contributor_name"
+          required
+          minlength="2"
+          maxlength="100"
+          autocomplete="name"
+          placeholder={isOr ? 'ଉଦା: ପ୍ରଶାନ୍ତ କୁମାର ଦାସ (କଟକ)' : 'e.g., Prashant Kumar Das (Cuttack)'}
+        />
+      </label>
+
+      <label class="du-field" for={`${idPrefix}-email`}>
+        <span>{isOr ? 'ଇମେଲ୍ ଠିକଣା *' : 'Email Address *'}</span>
+        <input
+          id={`${idPrefix}-email`}
+          type="email"
+          name="contributor_email"
+          required
+          maxlength="254"
+          autocomplete="email"
+          placeholder="you@example.com"
+        />
+      </label>
+    </div>
+
+    <label class="du-field" for={`${idPrefix}-title`}>
+      <span>{isOr ? 'ଆଲେଖ୍ୟ / ଡକ୍ୟୁମେଣ୍ଟ୍ ଶୀର୍ଷକ *' : 'Article / Document Title *'}</span>
+      <input
+        id={`${idPrefix}-title`}
+        type="text"
+        name="title"
+        required
+        minlength="3"
+        maxlength="200"
+        placeholder={isOr
+          ? 'ଉଦା: ଓଡ଼ିଶା ଛାତ୍ରବୃତ୍ତି ଆବେଦନ ପାଇଁ ସମ୍ପୂର୍ଣ୍ଣ ସୂଚୀ'
+          : 'e.g., Complete Checklist for Odisha Post-Matric Scholarship Renewal'}
+      />
+    </label>
+
+    <div class="du-grid-2">
+      <label class="du-field" for={`${idPrefix}-lang`}>
+        <span>{isOr ? 'ଡକ୍ୟୁମେଣ୍ଟ୍ ଭାଷା *' : 'Document Language *'}</span>
+        <select id={`${idPrefix}-lang`} name="lang" required>
+          <option value="en" selected={!isOr}>English (EN)</option>
+          <option value="or" selected={isOr}>ଓଡ଼ିଆ (Odia)</option>
+        </select>
+      </label>
+
+      <label class="du-field" for={`${idPrefix}-category`}>
+        <span>{isOr ? 'ବର୍ଗ / ପ୍ରକାର *' : 'Category / Type *'}</span>
+        <select id={`${idPrefix}-category`} name="category" required>
+          {categories.map((cat) => (
+            <option value={cat.id}>{isOr ? cat.or : cat.en}</option>
+          ))}
+        </select>
+      </label>
+    </div>
+
+    <!-- Strict Drag-and-Drop File Zone -->
+    <div class="du-field">
+      <span class="du-label-text">
+        {isOr
+          ? 'ଡକ୍ୟୁମେଣ୍ଟ୍ ଫାଇଲ୍ ଅପଲୋଡ୍ କରନ୍ତୁ (.docx, .doc କିମ୍ବା .pdf — ସର୍ବାଧିକ 5 MB) *'
+          : 'Upload Document File (.docx, .doc, or .pdf — Max 5 MB) *'}
+      </span>
+
+      <div class="du-dropzone" data-du-dropzone tabindex="0" role="button" aria-describedby={`${idPrefix}-file-help`}>
+        <input
+          id={`${idPrefix}-file`}
+          type="file"
+          name="file"
+          class="du-file-input"
+          accept={fileAccept}
+          required
+          data-du-file-input
+        />
+        <div class="du-drop-visual" data-du-drop-visual>
+          <div class="du-drop-icon" aria-hidden="true">📄</div>
+          <div class="du-drop-main">
+            {isOr
+              ? 'ଏଠାରେ Word (.docx / .doc) କିମ୍ବା PDF ଫାଇଲ୍ ଡ୍ରାଗ୍ କରନ୍ତୁ କିମ୍ବା ବାଛିବା ପାଇଁ କ୍ଲିକ୍ କରନ୍ତୁ'
+              : 'Drag & drop your Word (.docx / .doc) or PDF file here, or tap to browse'}
+          </div>
+          <div class="du-drop-sub" id={`${idPrefix}-file-help`}>
+            {isOr
+              ? 'କେବଳ .docx, .doc (ପସନ୍ଦଯୋଗ୍ୟ) ଏବଂ .pdf · ସର୍ବାଧିକ 5 MB'
+              : 'Strictly .docx, .doc (recommended) and .pdf only · Maximum size 5 MB'}
+          </div>
+        </div>
+      </div>
+
+      <!-- Selected File Preview Chip -->
+      <div class="du-file-chip" data-du-file-chip hidden>
+        <div class="du-file-chip-info">
+          <span class="du-file-type-pill" data-du-file-pill>WORD</span>
+          <div class="du-file-chip-text">
+            <strong data-du-file-name>document.docx</strong>
+            <span data-du-file-size>0 KB</span>
+          </div>
+        </div>
+        <button type="button" class="btn btn-ghost du-clear-btn" data-du-clear-file>
+          {isOr ? '✕ ବଦଳାନ୍ତୁ' : '✕ Change'}
+        </button>
+      </div>
+
+      <!-- Dynamic Non-Blocking PDF Nudge -->
+      <div class="du-pdf-nudge" data-du-pdf-nudge role="note" hidden>
+        <strong>{isOr ? '💡 ପରାମର୍ଶ (Word ଫାଇଲ୍ ଅଛି କି?):' : '💡 Friendly Tip (Have the Word version?):'}</strong>
+        <span>
+          {isOr
+            ? 'PDF ଫାଇଲ୍ ଗ୍ରହଣୀୟ ଏବଂ ଆପଣ ଏହାକୁ ଏବେ ପଠାଇପାରିବେ। ତଥାପି, ଯଦି ଆପଣଙ୍କ ପାଖରେ ଏହାର ଏଡିଟ୍ ହୋଇପାରୁଥିବା Word (.docx) ଫାଇଲ୍ ଅଛି, ତେବେ ତାହା ଅପଲୋଡ୍ କଲେ ଆମେ ବହୁତ ଶୀଘ୍ର ଫର୍ମାଟ୍ କରି ପ୍ରକାଶ କରିପାରିବୁ।'
+            : 'PDF is accepted and you can submit it as-is. However, if you have the editable Microsoft Word (.docx) file, switching to it helps us format and publish your piece much faster!'}
+        </span>
+      </div>
+
+      <!-- Immediate File Validation Error -->
+      <div class="du-file-error" data-du-file-error role="alert" hidden></div>
+    </div>
+
+    <label class="du-field" for={`${idPrefix}-notes`}>
+      <span>
+        {isOr
+          ? 'ସଂକ୍ଷିପ୍ତ ଟିପ୍ପଣୀ / ଜିଲ୍ଲା / ପ୍ରସଙ୍ଗ (ଇଚ୍ଛାଧୀନ — ଆଧାର, OTP କିମ୍ବା ବ୍ୟାଙ୍କ ତଥ୍ୟ ଲେଖନ୍ତୁ ନାହିଁ)'
+          : 'Short Note / District / Context (Optional — never include Aadhaar, OTP, or bank details)'}
+      </span>
+      <textarea
+        id={`${idPrefix}-notes`}
+        name="notes"
+        rows="3"
+        maxlength="1500"
+        placeholder={isOr
+          ? 'ଆପଣଙ୍କ ଜିଲ୍ଲା, ଲେଖାର ସଂକ୍ଷିପ୍ତ ପୃଷ୍ଠଭୂମି କିମ୍ବା କୌଣସି ସରକାରୀ ସୂତ୍ର ବିଷୟରେ ଲେଖନ୍ତୁ...'
+          : 'Share your district, brief background, or any official source references...'}
+      ></textarea>
+    </label>
+
+    <!-- Upload Progress Bar -->
+    <div class="du-progress-wrap" data-du-progress-wrap hidden>
+      <div class="du-progress-bar">
+        <div class="du-progress-fill" data-du-progress-fill style="width:0%"></div>
+      </div>
+      <span class="du-progress-label" data-du-progress-label>
+        {isOr ? 'ଅପଲୋଡ୍ ହେଉଛି...' : 'Uploading...'}
+      </span>
+    </div>
+
+    <div class="du-submit-row">
+      <button type="submit" class="btn btn-accent du-submit-btn" data-du-submit-btn>
+        {isOr ? '📤 ଡକ୍ୟୁମେଣ୍ଟ୍ ଦାଖଲ କରନ୍ତୁ →' : '📤 Upload & Submit Document →'}
+      </button>
+      <span class="du-privacy-micro">
+        {isOr
+          ? '🔒 ସୁରକ୍ଷିତ ଭାବେ କେବଳ ସମ୍ପାଦକୀୟ ଯାଞ୍ଚ ପାଇଁ ସଂରକ୍ଷିତ ହେବ।'
+          : '🔒 Stored securely for editorial review only.'}
+      </span>
+    </div>
+
+    <!-- Submission Feedback Banner -->
+    <div class="du-feedback" data-du-feedback role="status" aria-live="polite" hidden></div>
+  </form>
+</section>
+
+<script is:inline>
+  (() => {
+    const MAX_BYTES = 5 * 1024 * 1024;
+    const ALLOWED_EXTS = ['.docx', '.doc', '.pdf'];
+
+    const formatSize = (bytes) => {
+      if (bytes < 1024) return `${bytes} B`;
+      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+      return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+    };
+
+    const getExt = (name) => {
+      const m = String(name || '').trim().toLowerCase().match(/(\.[a-z0-9]+)$/);
+      return m ? m[1] : '';
+    };
+
+    const initRoot = (root) => {
+      if (root.dataset.duBound === '1') return;
+      root.dataset.duBound = '1';
+
+      const isOr = root.dataset.lang === 'or';
+      const sourcePage = root.dataset.sourcePage || window.location.pathname;
+      const form = root.querySelector('[data-du-form]');
+      const dropzone = root.querySelector('[data-du-dropzone]');
+      const fileInput = root.querySelector('[data-du-file-input]');
+      const fileChip = root.querySelector('[data-du-file-chip]');
+      const filePill = root.querySelector('[data-du-file-pill]');
+      const fileNameEl = root.querySelector('[data-du-file-name]');
+      const fileSizeEl = root.querySelector('[data-du-file-size]');
+      const clearBtn = root.querySelector('[data-du-clear-file]');
+      const pdfNudge = root.querySelector('[data-du-pdf-nudge]');
+      const fileError = root.querySelector('[data-du-file-error]');
+      const progressWrap = root.querySelector('[data-du-progress-wrap]');
+      const progressFill = root.querySelector('[data-du-progress-fill]');
+      const progressLabel = root.querySelector('[data-du-progress-label]');
+      const submitBtn = root.querySelector('[data-du-submit-btn]');
+      const feedbackEl = root.querySelector('[data-du-feedback]');
+
+      let selectedFile = null;
+
+      const showFileError = (msg) => {
+        if (!fileError) return;
+        fileError.textContent = msg;
+        fileError.hidden = !msg;
+      };
+
+      const showFeedback = (msg, type) => {
+        if (!feedbackEl) return;
+        feedbackEl.textContent = msg;
+        feedbackEl.className = `du-feedback ${type ? `is-${type}` : ''}`;
+        feedbackEl.hidden = !msg;
+      };
+
+      const clearSelectedFile = () => {
+        selectedFile = null;
+        if (fileInput) fileInput.value = '';
+        if (fileChip) fileChip.hidden = true;
+        if (pdfNudge) pdfNudge.hidden = true;
+        dropzone?.classList.remove('has-file');
+      };
+
+      const handleCandidateFile = (file) => {
+        showFileError('');
+        showFeedback('', '');
+        if (!file) {
+          clearSelectedFile();
+          return false;
+        }
+
+        const ext = getExt(file.name);
+        if (!ALLOWED_EXTS.includes(ext)) {
+          clearSelectedFile();
+          showFileError(
+            isOr
+              ? `ଅମାନ୍ୟ ଫାଇଲ୍ ପ୍ରକାର (${ext || 'ଅଜଣା'})। କେବଳ Microsoft Word (.docx, .doc) ଏବଂ PDF (.pdf) ଫାଇଲ୍ ଗ୍ରହଣ କରାଯାଏ।`
+              : `Unsupported file type (${ext || 'unknown'}). Only Microsoft Word (.docx, .doc) and PDF (.pdf) files are allowed.`
+          );
+          return false;
+        }
+
+        if (file.size <= 0) {
+          clearSelectedFile();
+          showFileError(
+            isOr ? 'ଏହି ଫାଇଲ୍ ଖାଲି ଅଛି (0 KB)। ଦୟାକରି ସଠିକ୍ ଫାଇଲ୍ ବାଛନ୍ତୁ।' : 'Selected file is empty (0 bytes). Please choose a valid document.'
+          );
+          return false;
+        }
+
+        if (file.size > MAX_BYTES) {
+          clearSelectedFile();
+          showFileError(
+            isOr
+              ? `ଫାଇଲ୍ ବହୁତ ବଡ଼ (${formatSize(file.size)})। ସର୍ବାଧିକ 5 MB ପର୍ଯ୍ୟନ୍ତ Word କିମ୍ବା PDF ଫାଇଲ୍ ଅପଲୋଡ୍ କରିପାରିବେ।`
+              : `File is too large (${formatSize(file.size)}). Maximum allowed file size is 5 MB.`
+          );
+          return false;
+        }
+
+        selectedFile = file;
+        const isWord = ext === '.docx' || ext === '.doc';
+
+        if (fileNameEl) fileNameEl.textContent = file.name;
+        if (fileSizeEl) {
+          fileSizeEl.textContent = isWord
+            ? `${formatSize(file.size)} · ${isOr ? '✓ ପସନ୍ଦଯୋଗ୍ୟ Word ଫର୍ମାଟ୍' : '✓ Preferred Word Format'}`
+            : `${formatSize(file.size)} · PDF`;
+        }
+        if (filePill) {
+          filePill.textContent = isWord ? `WORD (${ext})` : 'PDF (.pdf)';
+          filePill.className = `du-file-type-pill ${isWord ? 'is-word' : 'is-pdf'}`;
+        }
+        if (fileChip) fileChip.hidden = false;
+        if (pdfNudge) pdfNudge.hidden = isWord;
+        dropzone?.classList.add('has-file');
+        return true;
+      };
+
+      fileInput?.addEventListener('change', () => {
+        const f = fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
+        handleCandidateFile(f);
+      });
+
+      clearBtn?.addEventListener('click', () => {
+        clearSelectedFile();
+        showFileError('');
+        fileInput?.focus();
+      });
+
+      dropzone?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          fileInput?.click();
+        }
+      });
+
+      ['dragenter', 'dragover'].forEach((ev) => {
+        dropzone?.addEventListener(ev, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          dropzone.classList.add('is-dragover');
+        });
+      });
+
+      ['dragleave', 'drop'].forEach((ev) => {
+        dropzone?.addEventListener(ev, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          dropzone.classList.remove('is-dragover');
+        });
+      });
+
+      dropzone?.addEventListener('drop', (e) => {
+        const dt = e.dataTransfer;
+        const f = dt && dt.files && dt.files[0] ? dt.files[0] : null;
+        if (handleCandidateFile(f) && fileInput && dt?.files) {
+          try {
+            const transfer = new DataTransfer();
+            transfer.items.add(f);
+            fileInput.files = transfer.files;
+          } catch (_) {
+            // Safari/older browsers still submit selectedFile via FormData below
+          }
+        }
+      });
+
+      form?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        showFeedback('', '');
+        showFileError('');
+
+        const fd = new FormData(form);
+        const name = String(fd.get('contributor_name') || '').trim();
+        const email = String(fd.get('contributor_email') || '').trim();
+        const title = String(fd.get('title') || '').trim();
+
+        if (name.length < 2) {
+          showFeedback(isOr ? 'ଦୟାକରି ଆପଣଙ୍କ ନାମ ଲେଖନ୍ତୁ।' : 'Please enter your name (at least 2 characters).', 'err');
+          return;
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          showFeedback(isOr ? 'ଦୟାକରି ଏକ ସଠିକ୍ ଇମେଲ୍ ଠିକଣା ଦିଅନ୍ତୁ।' : 'Please enter a valid email address.', 'err');
+          return;
+        }
+        if (title.length < 3) {
+          showFeedback(isOr ? 'ଦୟାକରି ଆଲେଖ୍ୟ କିମ୍ବା ଡକ୍ୟୁମେଣ୍ଟ୍‌ର ଶୀର୍ଷକ ଲେଖନ୍ତୁ।' : 'Please enter an article or document title.', 'err');
+          return;
+        }
+
+        const activeFile = selectedFile || (fileInput?.files && fileInput.files[0]) || null;
+        if (!activeFile) {
+          showFileError(
+            isOr
+              ? 'ଦାଖଲ କରିବା ପୂର୍ବରୁ ଏକ Microsoft Word (.docx/.doc) କିମ୍ବା PDF (.pdf) ଫାଇଲ୍ ବାଛନ୍ତୁ।'
+              : 'Please attach a Microsoft Word (.docx/.doc) or PDF (.pdf) file before submitting.'
+          );
+          return;
+        }
+        if (!handleCandidateFile(activeFile)) return;
+
+        fd.set('file', activeFile, activeFile.name);
+        fd.set('source_page', sourcePage);
+
+        if (submitBtn) submitBtn.disabled = true;
+        if (progressWrap) progressWrap.hidden = false;
+        if (progressFill) progressFill.style.width = '12%';
+        if (progressLabel) progressLabel.textContent = isOr ? 'ଫାଇଲ୍ ଅପଲୋଡ୍ ହେଉଛି...' : 'Uploading document...';
+
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', '/api/public/contribute', true);
+
+        xhr.upload.addEventListener('progress', (ev) => {
+          if (ev.lengthComputable && progressFill && progressLabel) {
+            const pct = Math.min(95, Math.max(10, Math.round((ev.loaded / ev.total) * 100)));
+            progressFill.style.width = `${pct}%`;
+            progressLabel.textContent = isOr ? `ଅପଲୋଡ୍ ହେଉଛି... ${pct}%` : `Uploading... ${pct}%`;
+          }
+        });
+
+        xhr.addEventListener('load', () => {
+          if (submitBtn) submitBtn.disabled = false;
+          let data = {};
+          try {
+            data = JSON.parse(xhr.responseText || '{}');
+          } catch (_) {
+            data = {};
+          }
+
+          if (xhr.status >= 200 && xhr.status < 300 && data.ok) {
+            if (progressFill) progressFill.style.width = '100%';
+            if (progressLabel) progressLabel.textContent = isOr ? '✓ ସମ୍ପୂର୍ଣ୍ଣ ହେଲା!' : '✓ Upload complete!';
+            form.reset();
+            clearSelectedFile();
+            showFeedback(
+              isOr
+                ? `✓ ଧନ୍ୟବାଦ! ଆପଣଙ୍କ ଡକ୍ୟୁମେଣ୍ଟ୍ (${data.fileName || activeFile.name}) ସୁରକ୍ଷିତ ଭାବେ ସମ୍ପାଦକୀୟ ଯାଞ୍ଚ ପାଇଁ ଗ୍ରହଣ କରାଗଲା (Submission #${data.id || 'OK'})।`
+                : `✓ Thank you! Your document (${data.fileName || activeFile.name}) was uploaded securely for editorial review (Submission #${data.id || 'OK'}).`,
+              'ok'
+            );
+            setTimeout(() => {
+              if (progressWrap) progressWrap.hidden = true;
+              if (progressFill) progressFill.style.width = '0%';
+            }, 1800);
+          } else {
+            if (progressWrap) progressWrap.hidden = true;
+            const errMsg =
+              data.error ||
+              (isOr
+                ? 'ଅପଲୋଡ୍ ବିଫଳ ହେଲା। ଦୟାକରି ଫାଇଲ୍ ପ୍ରକାର (Word/PDF, ସର୍ବାଧିକ 5 MB) ଯାଞ୍ଚ କରି ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।'
+                : 'Upload failed. Please verify the file is a genuine Word (.docx/.doc) or PDF (.pdf) under 5 MB and try again.');
+            showFeedback(errMsg, 'err');
+          }
+        });
+
+        xhr.addEventListener('error', () => {
+          if (submitBtn) submitBtn.disabled = false;
+          if (progressWrap) progressWrap.hidden = true;
+          showFeedback(
+            isOr ? 'ନେଟୱାର୍କ ତ୍ରୁଟି। ଦୟାକରି ଇଣ୍ଟରନେଟ୍ ଯାଞ୍ଚ କରି ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।' : 'Network error during upload. Please check your connection and try again.',
+            'err'
+          );
+        });
+
+        xhr.send(fd);
+      });
+    };
+
+    const initAll = () => {
+      document.querySelectorAll('[data-doc-upload-root]').forEach(initRoot);
+    };
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initAll);
+    } else {
+      initAll();
+    }
+  })();
+</script>
+
+<style>
+  .doc-upload-card {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    border-top: 4px solid var(--primary);
+    padding: 1.55rem 1.65rem;
+  }
+  .du-head {
+    margin-bottom: 1rem;
+  }
+  .du-title {
+    margin: 0.2rem 0 0.45rem;
+    font-size: clamp(1.28rem, 2.5vw, 1.62rem);
+    color: var(--ink-strong);
+    line-height: 1.28;
+  }
+  .du-lead {
+    margin: 0;
+    font-size: 0.92rem;
+    color: var(--muted);
+    max-width: 72ch;
+    line-height: 1.6;
+  }
+
+  .du-word-callout {
+    display: flex;
+    flex-direction: column;
+    gap: 0.38rem;
+    padding: 0.9rem 1.05rem;
+    border-radius: 12px;
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.11), rgba(15, 76, 92, 0.08));
+    border: 1px solid rgba(16, 185, 129, 0.35);
+    margin-bottom: 1.15rem;
+  }
+  .du-word-badge {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    padding: 0.2rem 0.65rem;
+    border-radius: 999px;
+    background: #065f46;
+    color: #ecfdf5;
+    font-size: 0.74rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+  }
+  .du-word-copy {
+    margin: 0;
+    font-size: 0.88rem;
+    line-height: 1.55;
+    color: var(--ink-strong);
+  }
+
+  .du-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.95rem;
+    min-width: 0;
+  }
+  .du-hp {
+    position: absolute;
+    left: -9999px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .du-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.9rem;
+    min-width: 0;
+  }
+  .du-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    min-width: 0;
+  }
+  .du-field > span,
+  .du-label-text {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--ink-strong);
+  }
+  .du-field input[type='text'],
+  .du-field input[type='email'],
+  .du-field select,
+  .du-field textarea {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    font-family: inherit;
+    font-size: 0.92rem;
+    padding: 0.62rem 0.82rem;
+    border-radius: 10px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface-solid);
+    color: var(--ink-strong);
+    transition: border-color 0.16s ease, box-shadow 0.16s ease;
+  }
+  .du-field input:focus,
+  .du-field select:focus,
+  .du-field textarea:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--primary-soft);
+  }
+
+  .du-dropzone {
+    position: relative;
+    box-sizing: border-box;
+    width: 100%;
+    border: 2px dashed var(--border-strong);
+    border-radius: 14px;
+    background: var(--bg-elevated);
+    padding: 1.25rem 1rem;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.18s ease, background 0.18s ease, transform 0.15s ease;
+  }
+  .du-dropzone:hover,
+  .du-dropzone:focus-within,
+  .du-dropzone.is-dragover {
+    border-color: var(--primary);
+    background: var(--primary-soft);
+  }
+  .du-dropzone.has-file {
+    border-style: solid;
+    border-color: #059669;
+    padding: 0.85rem 1rem;
+  }
+  .du-file-input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .du-drop-visual {
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.3rem;
+  }
+  .du-drop-icon {
+    font-size: 1.65rem;
+    line-height: 1;
+  }
+  .du-drop-main {
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: var(--ink-strong);
+  }
+  .du-drop-sub {
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+
+  .du-file-chip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    padding: 0.7rem 0.9rem;
+    border-radius: 11px;
+    background: var(--surface-solid);
+    border: 1px solid var(--border-strong);
+    margin-top: 0.35rem;
+  }
+  .du-file-chip-info {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-width: 0;
+    flex: 1 1 200px;
+  }
+  .du-file-type-pill {
+    flex-shrink: 0;
+    font-size: 0.72rem;
+    font-weight: 800;
+    padding: 0.24rem 0.6rem;
+    border-radius: 999px;
+    letter-spacing: 0.03em;
+  }
+  .du-file-type-pill.is-word {
+    background: #dcfce7;
+    color: #166534;
+    border: 1px solid #86efac;
+  }
+  .du-file-type-pill.is-pdf {
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fcd34d;
+  }
+  .du-file-chip-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .du-file-chip-text strong {
+    font-size: 0.86rem;
+    color: var(--ink-strong);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .du-file-chip-text span {
+    font-size: 0.76rem;
+    color: var(--muted);
+  }
+  .du-clear-btn {
+    padding: 0.35rem 0.72rem;
+    font-size: 0.8rem;
+    min-height: 36px;
+  }
+
+  .du-pdf-nudge {
+    margin-top: 0.35rem;
+    padding: 0.75rem 0.95rem;
+    border-radius: 10px;
+    background: rgba(245, 158, 11, 0.12);
+    border: 1px solid rgba(217, 119, 6, 0.4);
+    font-size: 0.84rem;
+    line-height: 1.55;
+    color: var(--ink-strong);
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+  .du-file-error {
+    margin-top: 0.35rem;
+    padding: 0.68rem 0.9rem;
+    border-radius: 10px;
+    background: var(--danger-soft);
+    border: 1px solid var(--danger);
+    color: var(--danger);
+    font-size: 0.84rem;
+    font-weight: 700;
+  }
+
+  .du-progress-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 0.32rem;
+  }
+  .du-progress-bar {
+    width: 100%;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--border);
+    overflow: hidden;
+  }
+  .du-progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--primary), var(--accent));
+    transition: width 0.2s ease;
+  }
+  .du-progress-label {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--muted);
+  }
+
+  .du-submit-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem 1rem;
+    margin-top: 0.15rem;
+  }
+  .du-submit-btn {
+    min-height: 44px;
+  }
+  .du-privacy-micro {
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+
+  .du-feedback {
+    padding: 0.8rem 1rem;
+    border-radius: 10px;
+    font-size: 0.88rem;
+    font-weight: 700;
+    line-height: 1.55;
+  }
+  .du-feedback.is-ok {
+    background: rgba(16, 185, 129, 0.14);
+    border: 1px solid rgba(5, 150, 105, 0.45);
+    color: #065f46;
+  }
+  :global([data-theme='dark']) .du-feedback.is-ok {
+    color: #6ee7b7;
+  }
+  .du-feedback.is-err {
+    background: var(--danger-soft);
+    border: 1px solid var(--danger);
+    color: var(--danger);
+  }
+
+  @media (max-width: 640px) {
+    .doc-upload-card {
+      padding: 1.15rem 1rem;
+    }
+    .du-grid-2 {
+      grid-template-columns: 1fr;
+      gap: 0.75rem;
+    }
+    .du-submit-btn {
+      width: 100%;
+      justify-content: center;
+    }
+    .du-clear-btn {
+      width: 100%;
+      justify-content: center;
+    }
+  }
+</style>
