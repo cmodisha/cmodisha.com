@@ -13,6 +13,7 @@ export interface Env {
   GEMINI_API_KEY?: string;
   GEMINI_MODEL?: string;
   OPENROUTER_API_KEY?: string;
+  OPENROUTER_MODEL?: string;
   GROQ_API_KEY?: string;
   GITHUB_TOKEN?: string;
   GITHUB_REPO?: string;
@@ -1041,47 +1042,107 @@ async function callAiProvider(
   }
 
   if (env.OPENROUTER_API_KEY) {
-    const orModel = 'google/gemini-2.5-flash';
-    try {
-      const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${env.OPENROUTER_API_KEY}`,
-          'Content-Type': 'application/json',
-          'HTTP-Referer': 'https://cmodisha.com',
-          'X-Title': 'Common Man Odisha Admin Studio',
-        },
-        body: JSON.stringify({
-          model: orModel,
+    const orModels = Array.from(
+      new Set(
+        [
+          cleanStr(env.OPENROUTER_MODEL, 120),
+          'google/gemma-4-31b-it:free',
+          'google/gemma-4-26b-a4b-it:free',
+          'openrouter/free',
+        ].filter(Boolean)
+      )
+    );
+
+    for (const attemptedModel of orModels) {
+      let advanceToNextModel = false;
+
+      for (const useJsonFormat of [true, false]) {
+        if (advanceToNextModel) break;
+
+        const reqPayload: Record<string, unknown> = {
+          model: attemptedModel,
           temperature: 0.45,
-          response_format: { type: 'json_object' },
           messages: [
             { role: 'system', content: systemPrompt },
             { role: 'user', content: userPrompt },
           ],
-        }),
-      });
-      if (res.ok) {
-        const jsonRes = (await res.json()) as {
-          choices?: Array<{ message?: { content?: string } }>;
         };
-        const text = jsonRes.choices?.[0]?.message?.content || '';
-        if (text) {
-          return {
-            provider: 'openrouter',
-            modelUsed: `openrouter:${orModel}`,
-            data: extractJsonObject(text),
-            sources: [],
-            searchQueries: [],
-          };
+        if (useJsonFormat) {
+          reqPayload.response_format = { type: 'json_object' };
         }
-        errors.push('OpenRouter returned empty text');
-      } else {
-        const errTxt = await res.text().catch(() => '');
-        errors.push(`OpenRouter ${res.status}: ${errTxt.slice(0, 140)}`);
+
+        try {
+          const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${env.OPENROUTER_API_KEY}`,
+              'Content-Type': 'application/json',
+              'HTTP-Referer': 'https://cmodisha.com',
+              'X-Title': 'Common Man Odisha Admin',
+            },
+            body: JSON.stringify(reqPayload),
+          });
+
+          if (res.ok) {
+            const jsonRes = (await res.json()) as {
+              model?: string;
+              choices?: Array<{
+                message?: {
+                  content?: string | Array<{ type?: string; text?: string }>;
+                };
+              }>;
+            };
+            const rawContent = jsonRes.choices?.[0]?.message?.content;
+            const text =
+              typeof rawContent === 'string'
+                ? rawContent.trim()
+                : Array.isArray(rawContent)
+                  ? rawContent
+                      .map((p) => (typeof p?.text === 'string' ? p.text : ''))
+                      .join('')
+                      .trim()
+                  : '';
+
+            if (text) {
+              try {
+                const parsed = extractJsonObject(text);
+                const resolvedModel = cleanStr(jsonRes.model, 140) || attemptedModel;
+                return {
+                  provider: 'openrouter',
+                  modelUsed: resolvedModel,
+                  data: parsed,
+                  sources: [],
+                  searchQueries: [],
+                };
+              } catch (parseErr) {
+                errors.push(`OpenRouter ${attemptedModel} JSON parse error: ${String(parseErr)}`);
+                if (useJsonFormat) continue;
+                advanceToNextModel = true;
+                break;
+              }
+            }
+            errors.push(`OpenRouter ${attemptedModel}: empty text`);
+            if (useJsonFormat) continue;
+            advanceToNextModel = true;
+            break;
+          }
+
+          const errTxt = await res.text().catch(() => '');
+          errors.push(`OpenRouter ${attemptedModel} (${res.status}): ${errTxt.slice(0, 140)}`);
+
+          // On 400 (often rejected response_format), retry once without response_format before advancing
+          if (res.status === 400 && useJsonFormat) {
+            continue;
+          }
+          // On 404 / 429 / 503 / other errors, advance immediately to next model in fallback chain
+          advanceToNextModel = true;
+          break;
+        } catch (e) {
+          errors.push(`OpenRouter ${attemptedModel} exception: ${String(e)}`);
+          advanceToNextModel = true;
+          break;
+        }
       }
-    } catch (e) {
-      errors.push(`OpenRouter exception: ${String(e)}`);
     }
   }
 
@@ -1934,7 +1995,7 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
         aiProvider: env.GEMINI_API_KEY
           ? cleanStr(env.GEMINI_MODEL, 80) || 'gemini-4-hydrogen'
           : env.OPENROUTER_API_KEY
-            ? 'OpenRouter'
+            ? cleanStr(env.OPENROUTER_MODEL, 80) || 'google/gemma-4-31b-it:free'
             : env.GROQ_API_KEY
               ? 'Groq'
               : null,
