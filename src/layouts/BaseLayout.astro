@@ -37,6 +37,7 @@ const canonicalUrl = new URL(canonicalPath, SITE.url).toString();
 const ogLocale = lang === 'or' ? 'or_IN' : 'en_IN';
 const ogAltLocale = lang === 'or' ? 'en_IN' : 'or_IN';
 const jsonLdList = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
+const homeHref = lang === 'or' ? '/or/' : '/';
 const repoHref = lang === 'or' ? '/or/reader-repository/' : '/en/reader-repository/';
 
 const normalizeInternalHref = (href: string): string => {
@@ -57,11 +58,11 @@ const normalizeInternalHref = (href: string): string => {
 
 const currentPath = normalizeInternalHref(canonicalPath || Astro.url.pathname || '/') || '/';
 const isErrorPage = currentPath === '/404' || currentPath === '/404.html';
-const BILINGUAL_SECTIONS = new Set(['', 'articles', 'reader-repository']);
+const BILINGUAL_SECTIONS = new Set(['articles', 'reader-repository']);
 
 const resolveLanguageHref = (targetLang: 'en' | 'or'): string => {
   if (targetLang === lang) {
-    return isErrorPage ? `/${targetLang}/` : currentPath;
+    return isErrorPage ? (targetLang === 'or' ? '/or/' : '/') : currentPath;
   }
 
   // 1. Explicit alternate-language URL or paired hreflang link
@@ -74,19 +75,23 @@ const resolveLanguageHref = (targetLang: 'en' | 'or'): string => {
     if (normalized) return normalized;
   }
 
-  // 2. Cleanly map known bilingual section paths (e.g. /en/ <-> /or/, /en/articles/ <-> /or/articles/)
+  // 2. Homepage & known bilingual section paths (/ <-> /or/, /en/articles/ <-> /or/articles/, etc.)
+  if (currentPath === '/' && targetLang === 'or') return '/or/';
+  if ((currentPath === '/or' || currentPath === '/or/') && targetLang === 'en') return '/';
+  if ((currentPath === '/en' || currentPath === '/en/') && targetLang === 'or') return '/or/articles/';
+
   if (ogType !== 'article') {
-    const sectionMatch = currentPath.match(/^\/(en|or)(?:\/([^/?#]+))?\/?$/);
+    const sectionMatch = currentPath.match(/^\/(en|or)\/([^/?#]+)\/?$/);
     if (sectionMatch) {
-      const section = sectionMatch[2] || '';
+      const section = sectionMatch[2];
       if (BILINGUAL_SECTIONS.has(section)) {
-        return section ? `/${targetLang}/${section}/` : `/${targetLang}/`;
+        return `/${targetLang}/${section}/`;
       }
     }
   }
 
   // 3. Fallback for pages without a direct translation
-  return `/${targetLang}/`;
+  return targetLang === 'or' ? '/or/' : '/en/articles/';
 };
 
 const enSwitchHref = resolveLanguageHref('en');
@@ -200,7 +205,7 @@ const isOrActive = lang === 'or';
     <header class="site-header no-print" data-pagefind-ignore>
       <div class="container">
         <div class="nav-bar">
-          <a href="/" class="brand">
+          <a href={homeHref} class="brand">
             <div class="brand-mark" aria-hidden="true">
               <img
                 src="/images/cmo-logo-1024-transparent.webp"
@@ -218,16 +223,16 @@ const isOrActive = lang === 'or';
           </a>
 
           <nav class="nav-links" aria-label="Primary navigation">
-            <a href="/en/">EN Archive</a>
-            <a href="/or/" class="odia">ଓଡ଼ିଆ ଲେଖା</a>
+            <a href="/en/articles/">EN Archive</a>
+            <a href="/or/articles/" class="odia">ଓଡ଼ିଆ ଲେଖା</a>
             <a href={repoHref} class={lang === 'or' ? 'odia' : ''}>
               {lang === 'or' ? 'ପାଠକ ଭଣ୍ଡାର' : 'Reader Repository'}
             </a>
-            <a href="/#portals">Portals</a>
-            <a href="/#golden-hour">1930 Tool</a>
-            <a href="/#helplines">Helplines</a>
+            <a href={`${homeHref}#portals`}>Portals</a>
+            <a href={`${homeHref}#golden-hour`}>1930 Tool</a>
+            <a href={`${homeHref}#helplines`}>Helplines</a>
             <a href="/contribute/">Contribute</a>
-            <a href="/#about">Author</a>
+            <a href={`${homeHref}#about`}>Author</a>
           </nav>
 
           <div class="header-controls">
@@ -293,17 +298,17 @@ const isOrActive = lang === 'or';
               ଓଡ଼ିଆ
             </a>
           </div>
-          <a href="/">Home</a>
-          <a href="/en/">EN Archive</a>
-          <a href="/or/" class="odia">ଓଡ଼ିଆ ଲେଖା</a>
+          <a href={homeHref} class={lang === 'or' ? 'odia' : ''}>{lang === 'or' ? 'ମୁଖ୍ୟ ପୃଷ୍ଠା' : 'Home'}</a>
+          <a href="/en/articles/">EN Archive</a>
+          <a href="/or/articles/" class="odia">ଓଡ଼ିଆ ଲେଖା</a>
           <a href={repoHref} class={lang === 'or' ? 'odia' : ''}>
             {lang === 'or' ? 'ପାଠକ ଭଣ୍ଡାର' : 'Reader Repository'}
           </a>
-          <a href="/#portals">Portals</a>
-          <a href="/#golden-hour">1930 Tool</a>
-          <a href="/#helplines">Helplines</a>
+          <a href={`${homeHref}#portals`}>Portals</a>
+          <a href={`${homeHref}#golden-hour`}>1930 Tool</a>
+          <a href={`${homeHref}#helplines`}>Helplines</a>
           <a href="/contribute/">Contribute</a>
-          <a href="/#about">Author</a>
+          <a href={`${homeHref}#about`}>Author</a>
         </nav>
       </div>
     </header>
@@ -314,7 +319,7 @@ const isOrActive = lang === 'or';
     <footer class="site-footer no-print" data-pagefind-ignore>
       <div class="container footer-grid">
         <div>
-          <a href="/" class="footer-brand-row">
+          <a href={homeHref} class="footer-brand-row">
             <span class="footer-brand-mark" aria-hidden="true">
               <img
                 src="/images/cmo-logo-1024-transparent.webp"
@@ -342,8 +347,9 @@ const isOrActive = lang === 'or';
           </p>
 
           <div class="footer-links">
-            <a href="/en/">English Archive</a>
-            <a href="/or/" class="odia">ଓଡ଼ିଆ ସଂଗ୍ରହ</a>
+            <a href="/or/" class="odia">ଓଡ଼ିଆ ମୁଖ୍ୟ ପୃଷ୍ଠା</a>
+            <a href="/en/articles/">English Archive</a>
+            <a href="/or/articles/" class="odia">ଓଡ଼ିଆ ସଂଗ୍ରହ</a>
             <a href="/en/reader-repository/">Reader Repository</a>
             <a href="/or/reader-repository/" class="odia">ପାଠକ ଭଣ୍ଡାର (Reader Repository)</a>
             <a href="/contribute/">Share a Story</a>

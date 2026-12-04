@@ -1,0 +1,233 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import ContributeCallout from './ContributeCallout.astro';
+import { SITE } from '../config/site';
+import {
+  formatCategory,
+  formatPostDate,
+  getPostHref,
+  getPostSummary,
+  getPostTimestamp,
+  getReadingMinutes,
+  getSortedCollections,
+} from '../lib/content';
+
+interface Props {
+  lang: 'en' | 'or';
+  canonicalPath?: string;
+}
+
+const { lang, canonicalPath = `/${lang}/articles/` } = Astro.props;
+const isOr = lang === 'or';
+
+const { enPosts, orPosts } = await getSortedCollections();
+const posts = isOr ? orPosts : enPosts;
+const categories = Array.from(new Set(posts.map((p) => p.data.category).filter(Boolean)));
+
+const pageTitle = isOr
+  ? `ଓଡ଼ିଆ ଆଲେଖ୍ୟ ଓ ନାଗରିକ ମାର୍ଗଦର୍ଶିକା | ${SITE.name} (${SITE.domain})`
+  : `English Essays & Citizen Guides | ${SITE.name} (${SITE.domain})`;
+
+const pageDesc = isOr
+  ? 'ଓଡ଼ିଶାର ସାମାଜିକ ବିଷୟ, ସୃଜନଶୀଳ ଲେଖା ଏବଂ ସରଳ ସରକାରୀ ସେବା ମାର୍ଗଦର୍ଶିକାଗୁଡ଼ିକର ଓଡ଼ିଆ ସଂଗ୍ରହ।'
+  : 'Browse all English creative essays, societal reflections, and verified citizen awareness guides for Odisha on Common Man Odisha.';
+
+const altLang: 'en' | 'or' = isOr ? 'en' : 'or';
+const altArchivePath = isOr ? '/en/articles/' : '/or/articles/';
+const homeHref = isOr ? '/or/' : '/';
+---
+
+<BaseLayout
+  title={pageTitle}
+  description={pageDesc}
+  lang={lang}
+  canonicalPath={canonicalPath}
+  initialBodyLang={lang}
+  altHrefLang={{ lang: altLang, href: `${SITE.url}${altArchivePath}` }}
+>
+  <main id="main-content" class={isOr ? 'odia' : ''}>
+    <section class="archive-hero">
+      <div class="container">
+        <div class={`archive-kicker ${isOr ? '' : 'is-en'}`}>
+          {isOr ? 'ଓଡ଼ିଆ ସଂଗ୍ରହ · Common Man Odisha' : 'English Archive · Common Man Odisha'}
+        </div>
+        <h1 class={isOr ? '' : 'serif'}>
+          {isOr ? 'ଓଡ଼ିଆ ଆଲେଖ୍ୟ ଓ ନାଗରିକ ମାର୍ଗଦର୍ଶିକା' : 'English Essays & Citizen Guides'}
+        </h1>
+        <p>
+          {isOr
+            ? 'ଓଡ଼ିଶାର ସାଧାରଣ ନାଗରିକଙ୍କ ପାଇଁ ସୃଜନଶୀଳ ଲେଖା, ସାମାଜିକ ସଚେତନତା ଏବଂ ସରଳ ସରକାରୀ ସେବା ମାର୍ଗଦର୍ଶିକା।'
+            : 'Expressive reflections on everyday Odisha paired with clear, step-by-step public-service walkthroughs.'}
+        </p>
+        <div class="archive-switch">
+          <a href={altArchivePath} class={`btn btn-accent ${isOr ? '' : 'odia'}`}>
+            {isOr ? 'Read English Archive →' : 'ଓଡ଼ିଆ ସଂଗ୍ରହ ପଢ଼ନ୍ତୁ →'}
+          </a>
+          <a href={homeHref} class="btn btn-ghost">
+            {isOr ? '← ମୁଖ୍ୟ ପୃଷ୍ଠା' : '← Back to Home'}
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div
+          class="filter-bar"
+          role="group"
+          aria-label={isOr ? 'ବିଭାଗ ଅନୁସାରେ ଓଡ଼ିଆ ଆଲେଖ୍ୟ ବାଛନ୍ତୁ' : 'Filter English articles by category'}
+        >
+          <button type="button" class="filter-pill active" data-archive-cat="all" aria-pressed="true">
+            {isOr ? `ସମସ୍ତ (${posts.length})` : `All (${posts.length})`}
+          </button>
+          {categories.map((cat) => (
+            <button type="button" class="filter-pill" data-archive-cat={cat} aria-pressed="false">
+              {formatCategory(cat, lang)}
+            </button>
+          ))}
+        </div>
+
+        <div class="grid-2" id="archive-grid">
+          {posts.map((post) => {
+            const summary = getPostSummary(post);
+            const readMin = getReadingMinutes(post);
+            const dateLabel = formatPostDate(getPostTimestamp(post), lang);
+            return (
+              <a
+                href={getPostHref(lang, post)}
+                class="card archive-card"
+                data-item-cat={post.data.category}
+              >
+                <div class="archive-meta">
+                  <span class={`archive-cat ${isOr ? '' : 'is-en'}`}>
+                    {formatCategory(post.data.category, lang)}
+                  </span>
+                  <span>
+                    {isOr
+                      ? `${readMin} ମିନିଟ୍ ପଠନ${dateLabel ? ` · ${dateLabel}` : ''}`
+                      : `${readMin} min read${dateLabel ? ` · ${dateLabel}` : ''}`}
+                  </span>
+                </div>
+                <h2 class={`archive-title ${isOr ? '' : 'serif'}`}>{post.data.title}</h2>
+                {summary && <p class="archive-summary">{summary}</p>}
+                <span class="archive-cta">{isOr ? 'ସମ୍ପୂର୍ଣ୍ଣ ପଢ଼ନ୍ତୁ →' : 'Read Article →'}</span>
+              </a>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+
+    <ContributeCallout lang={lang} />
+  </main>
+
+  <script is:inline>
+    document.addEventListener('DOMContentLoaded', () => {
+      const pills = document.querySelectorAll('[data-archive-cat]');
+      const cards = document.querySelectorAll('[data-item-cat]');
+      pills.forEach((pill) => {
+        pill.addEventListener('click', () => {
+          const cat = pill.getAttribute('data-archive-cat') || 'all';
+          pills.forEach((p) => {
+            const active = p === pill;
+            p.classList.toggle('active', active);
+            p.setAttribute('aria-pressed', String(active));
+          });
+          cards.forEach((card) => {
+            const show = cat === 'all' || card.getAttribute('data-item-cat') === cat;
+            card.style.display = show ? '' : 'none';
+          });
+        });
+      });
+    });
+  </script>
+</BaseLayout>
+
+<style>
+  .archive-hero {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(135deg, #06212a 0%, #093240 55%, #071e28 100%);
+    color: #f8fafc;
+    padding: 3rem 0;
+    border-bottom: 3px solid var(--accent);
+  }
+  .archive-hero::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: var(--odisha-hero-motif);
+    background-size: 160px 160px;
+    background-repeat: repeat;
+    pointer-events: none;
+  }
+  .archive-hero .container {
+    position: relative;
+    z-index: 1;
+  }
+  .archive-kicker {
+    font-size: 0.76rem;
+    font-weight: 800;
+    color: #99f6e4;
+    margin-bottom: 0.5rem;
+  }
+  .archive-kicker.is-en {
+    font-size: 0.74rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  .archive-hero h1 {
+    margin: 0 0 0.6rem;
+    font-size: clamp(1.65rem, 3.4vw, 2.45rem);
+  }
+  .archive-hero p {
+    margin: 0 0 1.25rem;
+    color: #cbd5e1;
+    max-width: 60ch;
+  }
+  .archive-switch {
+    display: flex;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+  }
+  .archive-card {
+    display: flex;
+    flex-direction: column;
+    text-decoration: none;
+  }
+  .archive-meta {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 0.5rem;
+  }
+  .archive-cat {
+    font-weight: 800;
+    color: var(--accent-deep);
+  }
+  .archive-cat.is-en {
+    text-transform: uppercase;
+  }
+  .archive-title {
+    margin: 0 0 0.45rem;
+    font-size: 1.2rem;
+    line-height: 1.38;
+    color: var(--ink-strong);
+  }
+  .archive-summary {
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+  .archive-cta {
+    margin-top: auto;
+    padding-top: 0.95rem;
+    font-size: 0.84rem;
+    font-weight: 800;
+    color: var(--primary);
+  }
+</style>

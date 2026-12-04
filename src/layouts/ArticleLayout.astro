@@ -111,9 +111,9 @@ if (faqs.length > 0) {
     <main id="main-content" class="article-main" data-pagefind-body>
       <!-- Breadcrumbs -->
       <nav class="breadcrumbs no-print" aria-label="Breadcrumb" data-pagefind-ignore>
-        <a href="/">{lang === 'or' ? 'ମୁଖ୍ୟ ପୃଷ୍ଠା' : 'Home'}</a>
+        <a href={lang === 'or' ? '/or/' : '/'}>{lang === 'or' ? 'ମୁଖ୍ୟ ପୃଷ୍ଠା' : 'Home'}</a>
         <span aria-hidden="true">›</span>
-        <a href={`/${lang}/`} class={lang === 'or' ? 'odia' : ''}>
+        <a href={`/${lang}/articles/`} class={lang === 'or' ? 'odia' : ''}>
           {lang === 'or' ? 'ଓଡ଼ିଆ' : 'English'}
         </a>
         <span aria-hidden="true">›</span>
