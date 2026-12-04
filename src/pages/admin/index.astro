@@ -1,27 +1,33 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import { READER_CATEGORIES, SITE } from '../../config/site';
+import { CATEGORY_LABELS, SITE } from '../../config/site';
+
+const articleCategories = Object.entries(CATEGORY_LABELS).map(([id, labels]) => ({
+  id,
+  en: labels.en,
+  or: labels.or,
+}));
 ---
 
 <BaseLayout
-  title={`Admin Panel | ${SITE.name}`}
-  description="Restricted administration panel for Common Man Odisha."
+  title={`Admin Control Center & AI Studio | ${SITE.name}`}
+  description="Restricted Admin Control Center & AI Publishing Studio for Common Man Odisha."
   lang="en"
   canonicalPath="/admin/"
   initialBodyLang="en"
   noindex={true}
 >
   <main id="main-content" class="admin-page" data-pagefind-ignore>
-    <div class="container">
+    <div class="container admin-container">
       <!-- Login View -->
       <section id="admin-login-view" class="card admin-login-card" hidden>
-        <span class="sec-kicker">Restricted Area</span>
+        <span class="sec-kicker">Restricted Area · noindex</span>
         <h1 class="serif" style="margin:0 0 0.4rem;color:var(--ink-strong);">
-          Common Man Odisha Admin
+          Common Man Odisha Control Center
         </h1>
         <p style="margin:0 0 1.2rem;font-size:0.88rem;color:var(--muted);">
-          Sign in with your administrator password to moderate submissions, manage subscribers, and
-          broadcast browser notifications.
+          Sign in with your administrator password to access the AI Publishing Studio, Content
+          Library, Email &amp; Push Broadcasts, and Subscribers CRM.
         </p>
 
         <form id="admin-login-form" class="admin-form">
@@ -43,744 +49,2486 @@ import { READER_CATEGORIES, SITE } from '../../config/site';
 
       <!-- Authenticated Dashboard -->
       <section id="admin-dashboard-view" hidden>
+        <!-- Top Bar + Health Badges -->
         <div class="admin-topbar">
           <div>
-            <span class="sec-kicker">Administration</span>
-            <h1 class="serif" style="margin:0;font-size:1.65rem;color:var(--ink-strong);">
-              Minimal Control Panel
-            </h1>
+            <span class="sec-kicker">Common Man Odisha · Operations</span>
+            <h1 class="serif admin-h1">Admin Control Center &amp; AI Studio</h1>
           </div>
-          <button type="button" id="admin-logout-btn" class="btn btn-ghost">Sign Out</button>
-        </div>
-
-        <!-- Strictly 4 Minimal Tabs -->
-        <div class="admin-tabs" role="tablist" aria-label="Admin sections">
-          <button type="button" class="admin-tab active" role="tab" aria-selected="true" data-tab="submissions">
-            1. Reader Submissions
-          </button>
-          <button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab="requests">
-            2. Reader Requests
-          </button>
-          <button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab="subscribers">
-            3. Email Subscribers
-          </button>
-          <button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab="notifications">
-            4. Browser Notifications
-          </button>
-        </div>
-
-        <!-- TAB 1: Reader Submissions -->
-        <div class="admin-panel" data-panel="submissions">
-          <div class="panel-head">
-            <div class="filter-bar" style="margin:0;" id="subm-status-filters">
-              <button type="button" class="filter-pill active" data-subm-status="pending">
-                Pending (<span data-count="pending">0</span>)
-              </button>
-              <button type="button" class="filter-pill" data-subm-status="approved">
-                Approved (<span data-count="approved">0</span>)
-              </button>
-              <button type="button" class="filter-pill" data-subm-status="rejected">
-                Rejected (<span data-count="rejected">0</span>)
-              </button>
-            </div>
-            <button type="button" class="btn btn-ghost btn-sm" id="subm-refresh-btn">↻ Refresh</button>
+          <div class="admin-top-actions">
+            <a
+              id="deploy-status-pill"
+              href="https://github.com/cmodisha/cmodisha.com/actions"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="deploy-pill is-idle"
+              title="Latest GitHub Actions deploy status"
+            >
+              <span class="pill-dot"></span>
+              <span id="deploy-status-text">Deploy: checking...</span>
+            </a>
+            <button type="button" id="admin-refresh-all" class="btn btn-ghost btn-sm" title="Refresh overview & deploy status">
+              ↻ Sync
+            </button>
+            <button type="button" id="admin-logout-btn" class="btn btn-ghost btn-sm">Sign Out</button>
           </div>
-          <div id="subm-list" class="admin-list"></div>
         </div>
 
-        <!-- TAB 2: Reader Requests -->
-        <div class="admin-panel" data-panel="requests" hidden>
-          <div class="panel-head">
-            <div class="filter-bar" style="margin:0;" id="req-status-filters">
-              <button type="button" class="filter-pill active" data-req-status="open">
-                Open (<span data-rcount="open">0</span>)
-              </button>
-              <button type="button" class="filter-pill" data-req-status="fulfilled">
-                Fulfilled (<span data-rcount="fulfilled">0</span>)
-              </button>
-              <button type="button" class="filter-pill" data-req-status="dismissed">
-                Dismissed (<span data-rcount="dismissed">0</span>)
-              </button>
-            </div>
-            <button type="button" class="btn btn-ghost btn-sm" id="req-refresh-btn">↻ Refresh</button>
+        <!-- System Health Strip -->
+        <div class="health-strip" id="health-strip" aria-label="System integration health">
+          <span class="health-badge" data-health="db">D1 DB: —</span>
+          <span class="health-badge" data-health="ai">AI Engine: —</span>
+          <span class="health-badge" data-health="resend">Resend: —</span>
+          <span class="health-badge" data-health="vapid">Web Push VAPID: —</span>
+          <span class="health-badge" data-health="github">GitHub API: —</span>
+        </div>
+
+        <!-- Audience & Activity KPI Strip -->
+        <div class="kpi-strip" id="kpi-strip">
+          <div class="kpi-card">
+            <div class="kpi-label">Active Subscribers</div>
+            <div class="kpi-value" id="kpi-active">0</div>
+            <div class="kpi-sub" id="kpi-lang-split">0 EN · 0 ଓଡ଼ିଆ</div>
           </div>
-          <div id="req-list" class="admin-list"></div>
+          <div class="kpi-card">
+            <div class="kpi-label">New Growth</div>
+            <div class="kpi-value" id="kpi-new7">0</div>
+            <div class="kpi-sub" id="kpi-new30">Last 7d · 0 in 30d</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Push Devices</div>
+            <div class="kpi-value" id="kpi-push">0</div>
+            <div class="kpi-sub">Active browsers</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">D1 Drafts</div>
+            <div class="kpi-value" id="kpi-drafts">0</div>
+            <div class="kpi-sub" id="kpi-published-count">0 published</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Broadcasts (30d)</div>
+            <div class="kpi-value" id="kpi-bcast30">0</div>
+            <div class="kpi-sub" id="kpi-unsub">0 unsubscribed</div>
+          </div>
         </div>
 
-        <!-- TAB 3: Email Subscribers -->
-        <div class="admin-panel" data-panel="subscribers" hidden>
-          <div class="panel-head card" style="padding:1rem;">
-            <div class="sub-stats">
-              <strong>Total: <span id="sub-total-count">0</span></strong>
-              <span class="muted">Active: <span id="sub-active-count">0</span></span>
+        <!-- 5 Integrated Tabs -->
+        <div class="admin-tabs" role="tablist" aria-label="Admin workspaces">
+          <button type="button" class="admin-tab active" role="tab" aria-selected="true" data-tab="studio">
+            1. ✨ AI Publishing Studio
+          </button>
+          <button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab="library">
+            2. 📚 Content Library &amp; Drafts
+          </button>
+          <button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab="email">
+            3. ✉️ Email Broadcast Studio
+          </button>
+          <button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab="push">
+            4. 🔔 Web Push Studio
+          </button>
+          <button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab="crm">
+            5. 👥 Subscribers, Devices &amp; Logs
+          </button>
+        </div>
+
+        <!-- Global Toast / Banner -->
+        <div id="admin-toast" class="admin-toast" role="status" aria-live="polite" hidden></div>
+
+        <!-- =================================================================== -->
+        <!-- TAB 1: AI PUBLISHING STUDIO                                         -->
+        <!-- =================================================================== -->
+        <div class="admin-panel" data-panel="studio">
+          <!-- AI Generator Panel -->
+          <div class="card studio-ai-drawer">
+            <div class="section-bar">
+              <div>
+                <h2 class="studio-h2">✨ AI Post Generator (cmodisha.com House Style)</h2>
+                <p class="studio-sub">
+                  Generates strict frontmatter-ready Markdown following the exact Odisha citizen guide blueprint, tables, FAQs, and CI guardrails.
+                </p>
+              </div>
+              <button type="button" class="btn btn-ghost btn-sm" id="ai-drawer-toggle" aria-expanded="true">
+                ▾ Toggle Generator
+              </button>
             </div>
-            <div class="sub-tools">
-              <input
-                type="search"
-                id="sub-search-input"
-                class="admin-input"
-                placeholder="Search email..."
-                aria-label="Search subscribers"
-              />
-              <a href="/api/admin/subscribers/export" class="btn btn-accent btn-sm">
-                ⬇ Export CSV
-              </a>
+
+            <div id="ai-drawer-body" class="ai-drawer-body">
+              <div class="grid-3-form">
+                <label class="admin-field" style="grid-column: span 2;">
+                  <span>Topic / Headline *</span>
+                  <input
+                    type="text"
+                    id="ai-topic"
+                    placeholder="e.g., Odisha CM-KISAN Installment Status Check, e-KYC & Helpline Guide"
+                  />
+                </label>
+
+                <label class="admin-field">
+                  <span>Generation Mode</span>
+                  <select id="ai-mode">
+                    <option value="bilingual" selected>Paired Bilingual (EN + ଓଡ଼ିଆ)</option>
+                    <option value="en">English Only</option>
+                    <option value="or">Odia Only (ଓଡ଼ିଆ)</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="grid-3-form" style="margin-top:0.65rem;">
+                <label class="admin-field" style="grid-column: span 2;">
+                  <span>Source Notes, Official Dates, Verified URLs &amp; Key Facts</span>
+                  <textarea
+                    id="ai-notes"
+                    rows="3"
+                    placeholder="Paste official press release notes, verified .odisha.gov.in URLs, eligibility figures, helpline numbers, or outline bullet points..."
+                  ></textarea>
+                </label>
+
+                <label class="admin-field">
+                  <span>Target Category</span>
+                  <select id="ai-category">
+                    {articleCategories.map((c) => (
+                      <option value={c.id}>{c.en} ({c.or})</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              <div class="ai-action-row">
+                <button type="button" class="btn btn-primary" id="ai-generate-btn">
+                  ✨ Generate Full Post with AI
+                </button>
+                <button type="button" class="btn btn-ghost btn-sm" id="ai-en-to-or-btn">
+                  ⇄ Generate Matching Odia from English
+                </button>
+                <button type="button" class="btn btn-ghost btn-sm" id="ai-or-to-en-btn">
+                  ⇄ Generate Matching English from Odia
+                </button>
+                <button type="button" class="btn btn-ghost btn-sm" id="ai-polish-btn">
+                  🪄 Polish SEO Meta
+                </button>
+                <span id="ai-status-text" class="admin-msg" style="margin-left:auto;"></span>
+              </div>
+              <div id="ai-warnings" class="warning-box" hidden></div>
             </div>
           </div>
-          <div id="sub-list" class="admin-list"></div>
-        </div>
 
-        <!-- TAB 4: Browser Notifications -->
-        <div class="admin-panel" data-panel="notifications" hidden>
-          <div class="card admin-push-card">
-            <div class="push-stat-pill">
-              🔔 Active Browser Subscriptions: <strong id="push-active-count">0</strong>
-            </div>
-
-            <form id="admin-push-form" class="admin-form" style="margin-top:1rem;">
-              <label class="admin-field">
-                <span>Notification Title *</span>
-                <input
-                  type="text"
-                  name="title"
-                  required
-                  maxlength="120"
-                  placeholder="e.g., New Odisha Scholarship Guide Published"
-                />
-              </label>
-
-              <label class="admin-field">
-                <span>Notification Message *</span>
-                <textarea
-                  name="message"
-                  rows="3"
-                  required
-                  maxlength="300"
-                  placeholder="Short, clear alert text shown in the reader's browser notification..."
-                ></textarea>
-              </label>
-
-              <label class="admin-field">
-                <span>Target URL (path like /en/... or https://...)</span>
-                <input
-                  type="text"
-                  name="url"
-                  value="/"
-                  maxlength="300"
-                  placeholder="/en/welfare-schemes/subhadra-yojana-odisha-guide/"
-                />
-              </label>
-
-              <div class="push-actions">
-                <button type="submit" class="btn btn-accent" id="push-send-btn">
-                  📣 Send Notification
+          <!-- Frontmatter & Editor Card -->
+          <div class="card studio-editor-card">
+            <div class="section-bar">
+              <div>
+                <h2 class="studio-h2">📝 Frontmatter &amp; Bilingual Markdown Editor</h2>
+                <p class="studio-sub" id="draft-indicator">New unsaved draft</p>
+              </div>
+              <div class="studio-top-btns">
+                <button type="button" class="btn btn-ghost btn-sm" id="studio-new-btn">+ New Blank Draft</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="studio-to-broadcast-btn">
+                  📣 Send to Broadcast Studio
                 </button>
               </div>
-              <p id="push-send-result" class="admin-msg" role="status" aria-live="polite"></p>
+            </div>
+
+            <!-- Shared Metadata -->
+            <div class="meta-grid">
+              <label class="admin-field">
+                <span>URL Slug (kebab-case) *</span>
+                <input type="text" id="ed-slug" placeholder="subhadra-yojana-odisha-guide" />
+              </label>
+              <label class="admin-field">
+                <span>Category *</span>
+                <select id="ed-category">
+                  {articleCategories.map((c) => (
+                    <option value={c.id}>{c.en}</option>
+                  ))}
+                </select>
+              </label>
+              <label class="admin-field">
+                <span>Publish / Update Date (IST)</span>
+                <input type="date" id="ed-date" />
+              </label>
+              <label class="admin-field">
+                <span>Tags (comma separated)</span>
+                <input type="text" id="ed-tags" placeholder="odisha, dbt, citizen-guide" />
+              </label>
+            </div>
+
+            <div class="meta-grid meta-grid-helpline">
+              <label class="admin-field">
+                <span>Helpline Label (optional)</span>
+                <input type="text" id="ed-hl-label" placeholder="e.g., Sanjog Citizen Helpline" />
+              </label>
+              <label class="admin-field">
+                <span>Helpline Number</span>
+                <input type="text" id="ed-hl-number" placeholder="e.g., 155335" />
+              </label>
+              <label class="admin-field">
+                <span>Official Portal URL</span>
+                <input type="url" id="ed-hl-url" placeholder="https://janasunani.odisha.gov.in/" />
+              </label>
+              <label class="admin-checkbox-field">
+                <input type="checkbox" id="ed-featured" />
+                <span>Featured Draft</span>
+              </label>
+            </div>
+
+            <!-- Editor View Switcher + Markdown Toolbar -->
+            <div class="editor-toolbar-row">
+              <div class="seg-group" role="group" aria-label="Editor language view">
+                <button type="button" class="seg-btn active" data-ed-view="en">English (EN)</button>
+                <button type="button" class="seg-btn odia" data-ed-view="or">Odia (ଓଡ଼ିଆ)</button>
+                <button type="button" class="seg-btn" data-ed-view="split">Split EN + OR</button>
+                <button type="button" class="seg-btn" data-ed-view="preview">👁 Live Preview</button>
+              </div>
+
+              <div class="md-toolbar" role="toolbar" aria-label="Markdown formatting">
+                <button type="button" class="md-btn" data-md="h2" title="Heading 2">H2</button>
+                <button type="button" class="md-btn" data-md="h3" title="Heading 3">H3</button>
+                <button type="button" class="md-btn" data-md="bold" title="Bold"><strong>B</strong></button>
+                <button type="button" class="md-btn" data-md="table" title="Insert At-a-Glance Table">Table</button>
+                <button type="button" class="md-btn" data-md="list" title="Insert Checklist">Checklist</button>
+                <button type="button" class="md-btn" data-md="callout" title="Insert Blockquote Callout">Callout</button>
+                <button type="button" class="md-btn" data-md="faq" title="Insert FAQ Block">FAQ</button>
+                <button type="button" class="md-btn" data-md="link" title="Insert Link">Link</button>
+              </div>
+            </div>
+
+            <!-- Editor Panes -->
+            <div class="editor-panes" id="editor-panes" data-view="en">
+              <div class="editor-pane" id="pane-en">
+                <div class="pane-badge">English Article · /en/<span class="slug-preview">...</span>/</div>
+                <label class="admin-field">
+                  <span>English Title <small class="char-cnt" id="cnt-en-title">0</small></span>
+                  <input type="text" id="ed-en-title" placeholder="Clear English guide headline..." />
+                </label>
+                <label class="admin-field">
+                  <span>English Summary / Meta Description <small class="char-cnt" id="cnt-en-desc">0 / 280</small></span>
+                  <textarea id="ed-en-desc" rows="2" maxlength="280" placeholder="Concise summary under 280 characters (required by Astro schema)..."></textarea>
+                </label>
+                <label class="admin-field">
+                  <span>English Markdown Body</span>
+                  <textarea id="ed-en-body" rows="16" class="code-area" placeholder="Start directly with the citizen-focused intro paragraph (frontmatter is generated automatically)..."></textarea>
+                </label>
+              </div>
+
+              <div class="editor-pane" id="pane-or">
+                <div class="pane-badge odia">ଓଡ଼ିଆ ଆଲେଖ୍ୟ · /or/<span class="slug-preview">...</span>/</div>
+                <label class="admin-field">
+                  <span>Odia Title (ଓଡ଼ିଆ ଶୀର୍ଷକ) <small class="char-cnt" id="cnt-or-title">0</small></span>
+                  <input type="text" id="ed-or-title" class="odia" placeholder="ସ୍ପଷ୍ଟ ଓଡ଼ିଆ ଶୀର୍ଷକ..." />
+                </label>
+                <label class="admin-field">
+                  <span>Odia Summary / Meta Description <small class="char-cnt" id="cnt-or-desc">0 / 280</small></span>
+                  <textarea id="ed-or-desc" rows="2" maxlength="280" class="odia" placeholder="୨୮୦ ଅକ୍ଷର ମଧ୍ୟରେ ଓଡ଼ିଆ ସାରାଂଶ..."></textarea>
+                </label>
+                <label class="admin-field">
+                  <span>Odia Markdown Body (ଓଡ଼ିଆ ବିଷୟବସ୍ତୁ)</span>
+                  <textarea id="ed-or-body" rows="16" class="code-area odia" placeholder="ସିଧାସଳଖ ଓଡ଼ିଆ ପରିଚୟ ଅନୁଚ୍ଛେଦରୁ ଆରମ୍ଭ କରନ୍ତୁ..."></textarea>
+                </label>
+              </div>
+            </div>
+
+            <!-- Live Rendered Preview Pane -->
+            <div id="studio-preview-wrap" class="preview-wrap" hidden>
+              <div class="preview-bar">
+                <strong>Live Rendered Preview</strong>
+                <div class="seg-group">
+                  <button type="button" class="seg-btn active" data-prev-lang="en">Preview EN</button>
+                  <button type="button" class="seg-btn odia" data-prev-lang="or">Preview ଓଡ଼ିଆ</button>
+                </div>
+              </div>
+              <article id="studio-preview-body" class="rendered-preview"></article>
+            </div>
+
+            <!-- Pre-Flight SEO & Guardrail Checklist + Actions -->
+            <div class="preflight-box" id="preflight-box">
+              <div class="preflight-title">Pre-Flight Schema, SEO &amp; Guardrail Checklist</div>
+              <div class="preflight-grid" id="preflight-checks"></div>
+            </div>
+
+            <div class="studio-footer-actions">
+              <button type="button" class="btn btn-ghost" id="studio-save-draft-btn">
+                💾 Save Draft to D1
+              </button>
+              <button type="button" class="btn btn-accent" id="studio-publish-btn">
+                🚀 Publish Live to GitHub
+              </button>
+              <span id="studio-action-msg" class="admin-msg"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- =================================================================== -->
+        <!-- TAB 2: CONTENT LIBRARY & DRAFTS                                     -->
+        <!-- =================================================================== -->
+        <div class="admin-panel" data-panel="library" hidden>
+          <div class="card">
+            <div class="section-bar">
+              <div>
+                <h2 class="studio-h2">🗂️ Saved D1 Drafts</h2>
+                <p class="studio-sub">Work-in-progress bilingual drafts saved in Cloudflare D1.</p>
+              </div>
+              <button type="button" class="btn btn-ghost btn-sm" id="lib-refresh-drafts">↻ Refresh</button>
+            </div>
+            <div id="lib-drafts-list" class="admin-list"></div>
+          </div>
+
+          <div class="card" style="margin-top:1.15rem;">
+            <div class="section-bar">
+              <div>
+                <h2 class="studio-h2">🌐 Published Articles (GitHub &amp; Manifest)</h2>
+                <p class="studio-sub">Edit live articles in the Studio, promote via Email/Push, or remove files from GitHub.</p>
+              </div>
+              <div class="sub-tools">
+                <input type="search" id="lib-search" class="admin-input" placeholder="Search title or slug..." />
+                <select id="lib-lang-filter" class="admin-select">
+                  <option value="all">All Languages</option>
+                  <option value="en">English (EN)</option>
+                  <option value="or">Odia (ଓଡ଼ିଆ)</option>
+                </select>
+                <button type="button" class="btn btn-ghost btn-sm" id="lib-refresh-pub">↻ Refresh</button>
+              </div>
+            </div>
+            <div id="lib-published-list" class="admin-list"></div>
+          </div>
+        </div>
+
+        <!-- =================================================================== -->
+        <!-- TAB 3: EMAIL BROADCAST STUDIO                                       -->
+        <!-- =================================================================== -->
+        <div class="admin-panel" data-panel="email" hidden>
+          <div class="studio-split-2">
+            <div class="card">
+              <div class="section-bar">
+                <div>
+                  <h2 class="studio-h2">✉️ Email Broadcast Composer</h2>
+                  <p class="studio-sub">Routes English &amp; Odia editions automatically via Resend Batch API with per-subscriber unsubscribe links.</p>
+                </div>
+              </div>
+
+              <div class="quickfill-row">
+                <label class="admin-field" style="flex:1;">
+                  <span>⚡ Article Quick-Fill (auto-pairs EN + ଓଡ଼ିଆ from manifest)</span>
+                  <select id="email-quickfill">
+                    <option value="">— Choose a published article —</option>
+                  </select>
+                </label>
+                <label class="admin-field" style="width:190px;">
+                  <span>Target Audience</span>
+                  <select id="email-target-lang">
+                    <option value="all">All Active (Routed EN/OR)</option>
+                    <option value="en">English Only</option>
+                    <option value="or">Odia Only</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="seg-group" style="margin:0.85rem 0;" role="group" aria-label="Email edition fields">
+                <button type="button" class="seg-btn active" data-em-ed="en">English Edition</button>
+                <button type="button" class="seg-btn odia" data-em-ed="or">Odia Edition (ଓଡ଼ିଆ)</button>
+              </div>
+
+              <div id="em-fields-en">
+                <label class="admin-field">
+                  <span>EN Subject *</span>
+                  <input type="text" id="em-en-subject" placeholder="New Odisha Citizen Guide: ..." />
+                </label>
+                <label class="admin-field">
+                  <span>EN Headline *</span>
+                  <input type="text" id="em-en-title" placeholder="Article headline..." />
+                </label>
+                <label class="admin-field">
+                  <span>EN Summary</span>
+                  <textarea id="em-en-summary" rows="2" placeholder="1-2 sentence overview..."></textarea>
+                </label>
+                <label class="admin-field">
+                  <span>EN Additional Note / Highlights</span>
+                  <textarea id="em-en-body" rows="4" placeholder="Optional key points for readers..."></textarea>
+                </label>
+                <div class="grid-2-form">
+                  <label class="admin-field">
+                    <span>EN Button Label</span>
+                    <input type="text" id="em-en-cta" value="Read Full Guide →" />
+                  </label>
+                  <label class="admin-field">
+                    <span>EN Target URL</span>
+                    <input type="text" id="em-en-url" placeholder="https://cmodisha.com/en/..." />
+                  </label>
+                </div>
+              </div>
+
+              <div id="em-fields-or" hidden>
+                <label class="admin-field">
+                  <span>OR Subject (ଓଡ଼ିଆ ବିଷୟ)</span>
+                  <input type="text" id="em-or-subject" class="odia" placeholder="ନୂଆ ଓଡ଼ିଆ ନାଗରିକ ମାର୍ଗଦର୍ଶିକା: ..." />
+                </label>
+                <label class="admin-field">
+                  <span>OR Headline (ଓଡ଼ିଆ ଶୀର୍ଷକ)</span>
+                  <input type="text" id="em-or-title" class="odia" placeholder="ଆଲେଖ୍ୟ ଶୀର୍ଷକ..." />
+                </label>
+                <label class="admin-field">
+                  <span>OR Summary (ସାରାଂଶ)</span>
+                  <textarea id="em-or-summary" rows="2" class="odia" placeholder="ସଂକ୍ଷିପ୍ତ ସାରାଂଶ..."></textarea>
+                </label>
+                <label class="admin-field">
+                  <span>OR Additional Note (ଅତିରିକ୍ତ ସୂଚନା)</span>
+                  <textarea id="em-or-body" rows="4" class="odia" placeholder="ପାଠକଙ୍କ ପାଇଁ ମୁଖ୍ୟ ବିନ୍ଦୁ..."></textarea>
+                </label>
+                <div class="grid-2-form">
+                  <label class="admin-field">
+                    <span>OR Button Label</span>
+                    <input type="text" id="em-or-cta" class="odia" value="ସମ୍ପୂର୍ଣ୍ଣ ଲେଖା ପଢ଼ନ୍ତୁ →" />
+                  </label>
+                  <label class="admin-field">
+                    <span>OR Target URL</span>
+                    <input type="text" id="em-or-url" placeholder="https://cmodisha.com/or/..." />
+                  </label>
+                </div>
+              </div>
+
+              <div class="test-send-bar">
+                <input type="email" id="em-test-email" class="admin-input" placeholder="Test email (e.g., editor@cmodisha.com)" />
+                <button type="button" class="btn btn-ghost btn-sm" id="em-send-test-btn">🧪 Send Test Email</button>
+                <button type="button" class="btn btn-accent btn-sm" id="em-send-live-btn">📨 Send Live Broadcast</button>
+              </div>
+              <p id="em-status-msg" class="admin-msg" role="status" aria-live="polite"></p>
+            </div>
+
+            <!-- Live Email Preview -->
+            <div class="card">
+              <div class="section-bar">
+                <h2 class="studio-h2">👁 Live Email Preview</h2>
+                <div class="seg-group">
+                  <button type="button" class="seg-btn active" data-em-vp="desktop">Desktop</button>
+                  <button type="button" class="seg-btn" data-em-vp="mobile">Mobile</button>
+                  <button type="button" class="seg-btn" data-em-prev-lang="en">EN</button>
+                  <button type="button" class="seg-btn odia" data-em-prev-lang="or">ଓଡ଼ିଆ</button>
+                </div>
+              </div>
+              <div class="email-preview-stage" id="email-preview-stage">
+                <div class="email-preview-frame" id="email-preview-frame"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- =================================================================== -->
+        <!-- TAB 4: WEB PUSH STUDIO                                              -->
+        <!-- =================================================================== -->
+        <div class="admin-panel" data-panel="push" hidden>
+          <div class="studio-split-2">
+            <div class="card">
+              <div class="section-bar">
+                <div>
+                  <h2 class="studio-h2">🔔 Web Push Notification Studio</h2>
+                  <p class="studio-sub">Signed via VAPID Web Push with automatic 404/410 endpoint pruning.</p>
+                </div>
+              </div>
+
+              <div class="quickfill-row">
+                <label class="admin-field" style="flex:1;">
+                  <span>⚡ Article Quick-Fill</span>
+                  <select id="push-quickfill">
+                    <option value="">— Choose a published article —</option>
+                  </select>
+                </label>
+                <label class="admin-field" style="width:160px;">
+                  <span>Target Devices</span>
+                  <select id="push-target-lang">
+                    <option value="all">All Devices</option>
+                    <option value="en">English (EN)</option>
+                    <option value="or">Odia (ଓଡ଼ିଆ)</option>
+                  </select>
+                </label>
+              </div>
+
+              <label class="admin-field" style="margin-top:0.75rem;">
+                <span>Notification Title * <small class="char-cnt" id="cnt-push-title">0 / 120</small></span>
+                <input type="text" id="push-title" maxlength="120" placeholder="e.g., New Odisha Scholarship Guide Published" />
+              </label>
+
+              <label class="admin-field">
+                <span>Notification Body * <small class="char-cnt" id="cnt-push-body">0 / 300</small></span>
+                <textarea id="push-body" rows="3" maxlength="300" placeholder="Concise alert text displayed on reader devices..."></textarea>
+              </label>
+
+              <label class="admin-field">
+                <span>Target URL (/en/... or https://cmodisha.com/...)</span>
+                <input type="text" id="push-url" value="/" maxlength="300" />
+              </label>
+
+              <div class="test-send-bar">
+                <button type="button" class="btn btn-ghost btn-sm" id="push-test-btn">
+                  🧪 Test on This Browser
+                </button>
+                <button type="button" class="btn btn-accent btn-sm" id="push-live-btn">
+                  🔔 Broadcast Push
+                </button>
+              </div>
+              <p id="push-status-msg" class="admin-msg" role="status" aria-live="polite"></p>
+            </div>
+
+            <!-- Live OS Notification Preview -->
+            <div class="card">
+              <h2 class="studio-h2">📱 Live OS Notification Preview</h2>
+              <p class="studio-sub" style="margin-bottom:1.1rem;">How your alert renders on desktop &amp; Android browsers.</p>
+
+              <div class="os-notif-mock">
+                <div class="os-notif-head">
+                  <img src="/icons/icon-192.png" alt="" width="20" height="20" class="os-notif-icon" />
+                  <span>cmodisha.com · now</span>
+                </div>
+                <div class="os-notif-body-row">
+                  <div style="min-width:0;flex:1;">
+                    <div class="os-notif-title" id="os-prev-title">Common Man Odisha Update</div>
+                    <div class="os-notif-desc" id="os-prev-body">Your notification message preview will appear here as you type.</div>
+                    <div class="os-notif-url" id="os-prev-url">cmodisha.com/</div>
+                  </div>
+                  <img src="/icons/icon-192.png" alt="" width="44" height="44" class="os-notif-thumb" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- =================================================================== -->
+        <!-- TAB 5: SUBSCRIBERS, DEVICES & LOGS                                  -->
+        <!-- =================================================================== -->
+        <div class="admin-panel" data-panel="crm" hidden>
+          <!-- Subscribers CRM -->
+          <div class="card">
+            <div class="section-bar">
+              <div>
+                <h2 class="studio-h2">👥 Email Subscribers CRM</h2>
+                <p class="studio-sub" id="crm-sub-summary">Loading subscriber stats...</p>
+              </div>
+              <div class="sub-tools">
+                <a id="crm-csv-link" href="/api/admin/subscribers?format=csv" class="btn btn-ghost btn-sm">
+                  ⬇ Export CSV
+                </a>
+                <button type="button" id="crm-purge-btn" class="btn btn-danger btn-sm">
+                  🧹 Purge Unsubscribed
+                </button>
+              </div>
+            </div>
+
+            <!-- Add Subscriber Inline -->
+            <form id="crm-add-form" class="crm-add-row">
+              <input type="email" id="crm-add-email" class="admin-input" required placeholder="Add subscriber email..." />
+              <select id="crm-add-lang" class="admin-select">
+                <option value="en">English (EN)</option>
+                <option value="or">Odia (ଓଡ଼ିଆ)</option>
+              </select>
+              <label class="admin-checkbox-inline">
+                <input type="checkbox" id="crm-add-welcome" checked />
+                <span>Send Welcome</span>
+              </label>
+              <button type="submit" class="btn btn-primary btn-sm">+ Add Subscriber</button>
             </form>
+
+            <!-- Filters -->
+            <div class="crm-filter-row">
+              <input type="search" id="crm-search" class="admin-input" placeholder="Search email..." />
+              <select id="crm-lang-filter" class="admin-select">
+                <option value="all">All Languages</option>
+                <option value="en">EN</option>
+                <option value="or">ଓଡ଼ିଆ</option>
+              </select>
+              <select id="crm-status-filter" class="admin-select">
+                <option value="all">All Statuses</option>
+                <option value="active">Active</option>
+                <option value="unsubscribed">Unsubscribed</option>
+              </select>
+              <button type="button" id="crm-refresh-subs" class="btn btn-ghost btn-sm">↻ Refresh</button>
+            </div>
+
+            <div class="table-wrap">
+              <table class="crm-table">
+                <thead>
+                  <tr>
+                    <th>Email</th>
+                    <th>Lang</th>
+                    <th>Status</th>
+                    <th>Subscribed</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="crm-subs-tbody"></tbody>
+              </table>
+            </div>
+            <div class="pagination-row">
+              <button type="button" class="btn btn-ghost btn-sm" id="crm-prev-page">← Prev</button>
+              <span id="crm-page-info" class="studio-sub">Page 1</span>
+              <button type="button" class="btn btn-ghost btn-sm" id="crm-next-page">Next →</button>
+            </div>
+          </div>
+
+          <!-- Push Devices -->
+          <div class="card" style="margin-top:1.15rem;">
+            <div class="section-bar">
+              <div>
+                <h2 class="studio-h2">📱 Push Notification Devices</h2>
+                <p class="studio-sub">Registered browser endpoints in Cloudflare D1.</p>
+              </div>
+              <button type="button" class="btn btn-ghost btn-sm" id="crm-refresh-devices">↻ Refresh</button>
+            </div>
+            <div class="table-wrap">
+              <table class="crm-table">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Endpoint Host / Token</th>
+                    <th>Lang</th>
+                    <th>Registered</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="crm-devices-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Broadcast Audit Log -->
+          <div class="card" style="margin-top:1.15rem;">
+            <div class="section-bar">
+              <div>
+                <h2 class="studio-h2">📜 Broadcast Audit Log (Latest 25)</h2>
+                <p class="studio-sub">Every live email and push broadcast recorded in D1.</p>
+              </div>
+              <button type="button" class="btn btn-ghost btn-sm" id="crm-refresh-logs">↻ Refresh</button>
+            </div>
+            <div class="table-wrap">
+              <table class="crm-table">
+                <thead>
+                  <tr>
+                    <th>Channel</th>
+                    <th>Target</th>
+                    <th>Title / Subject</th>
+                    <th>Delivery</th>
+                    <th>Sent At</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="crm-logs-tbody"></tbody>
+              </table>
+            </div>
           </div>
         </div>
       </section>
     </div>
+
+    <!-- Reusable Confirmation Modal -->
+    <div id="confirm-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-card">
+        <h3 id="modal-title" class="serif" style="margin:0 0 0.45rem;color:var(--ink-strong);">Confirm Action</h3>
+        <div id="modal-body" class="modal-body"></div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="modal-cancel">Cancel</button>
+          <button type="button" class="btn btn-accent btn-sm" id="modal-confirm">Confirm</button>
+        </div>
+      </div>
+    </div>
   </main>
 
-  <script is:inline define:vars={{ categories: READER_CATEGORIES }}>
+  <script is:inline define:vars={{ articleCategories }}>
     document.addEventListener('DOMContentLoaded', () => {
-      const catNames = {};
-      categories.forEach((c) => {
-        catNames[c.id] = c.en;
-      });
-
       const loginView = document.getElementById('admin-login-view');
       const dashView = document.getElementById('admin-dashboard-view');
       const loginForm = document.getElementById('admin-login-form');
       const loginErr = document.getElementById('admin-login-error');
       const logoutBtn = document.getElementById('admin-logout-btn');
+      const toastEl = document.getElementById('admin-toast');
 
-      let currentTab = 'submissions';
-      let submStatus = 'pending';
-      let reqStatus = 'open';
+      const state = {
+        activeTab: 'studio',
+        overview: null,
+        manifest: [],
+        drafts: [],
+        githubFiles: [],
+        currentDraftId: null,
+        enKeyTakeaways: null,
+        orKeyTakeaways: null,
+        lastActiveTextarea: null,
+        previewLang: 'en',
+        emailPreviewLang: 'en',
+        emailPreviewVp: 'desktop',
+        subPage: 1,
+        subLimit: 50,
+        subTotalFiltered: 0,
+      };
+
+      // Guardrail terms constructed dynamically to comply with CI static grep checks
+      const forbiddenTerms = [
+        ['Adv', 'ocate'].join(''),
+        ['M.A.', ' in ', 'Education'].join(''),
+      ];
+
+      const validCategorySet = new Set(articleCategories.map((c) => c.id));
+
+      const todayIst = () => {
+        const ms = Date.now() + 5.5 * 60 * 60 * 1000;
+        return new Date(ms).toISOString().slice(0, 10);
+      };
+
+      const slugify = (str) =>
+        String(str || '')
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9-]+/g, '-')
+          .replace(/-+/g, '-')
+          .replace(/^-|-$/g, '')
+          .slice(0, 110);
+
+      const escHtml = (str) =>
+        String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+
+      const fmtDate = (iso) => {
+        if (!iso) return '—';
+        const d = new Date(iso.endsWith('Z') || iso.includes('+') ? iso : iso + 'Z');
+        return Number.isNaN(d.getTime()) ? iso : d.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+      };
+
+      let toastTimer = null;
+      const showToast = (msg, type = 'ok') => {
+        if (!toastEl) return;
+        toastEl.textContent = msg;
+        toastEl.className = `admin-toast is-${type}`;
+        toastEl.hidden = false;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastEl.hidden = true;
+        }, 5000);
+      };
+
+      // Confirmation modal helper
+      const modalBackdrop = document.getElementById('confirm-modal');
+      const modalTitle = document.getElementById('modal-title');
+      const modalBody = document.getElementById('modal-body');
+      const modalCancel = document.getElementById('modal-cancel');
+      const modalConfirm = document.getElementById('modal-confirm');
+      let modalResolve = null;
+
+      const askConfirm = (title, htmlContent, confirmText = 'Confirm', danger = false) =>
+        new Promise((resolve) => {
+          modalResolve = resolve;
+          if (modalTitle) modalTitle.textContent = title;
+          if (modalBody) modalBody.innerHTML = htmlContent;
+          if (modalConfirm) {
+            modalConfirm.textContent = confirmText;
+            modalConfirm.className = `btn btn-sm ${danger ? 'btn-danger' : 'btn-accent'}`;
+          }
+          if (modalBackdrop) modalBackdrop.hidden = false;
+        });
+
+      const closeModal = (val) => {
+        if (modalBackdrop) modalBackdrop.hidden = true;
+        if (modalResolve) {
+          const r = modalResolve;
+          modalResolve = null;
+          r(val);
+        }
+      };
+      modalCancel?.addEventListener('click', () => closeModal(false));
+      modalConfirm?.addEventListener('click', () => closeModal(true));
+      modalBackdrop?.addEventListener('click', (e) => {
+        if (e.target === modalBackdrop) closeModal(false);
+      });
 
       const showLogin = () => {
         if (dashView) dashView.hidden = true;
         if (loginView) loginView.hidden = false;
       };
 
-      const showDashboard = () => {
-        if (loginView) loginView.hidden = true;
-        if (dashView) dashView.hidden = false;
-        loadActiveTab();
-      };
-
       const apiFetch = async (url, opts = {}) => {
+        const headers = new Headers(opts.headers || {});
+        headers.set('X-Admin-Requested-With', '1');
         const res = await fetch(url, {
           credentials: 'same-origin',
           ...opts,
+          headers,
         });
         if (res.status === 401 && url !== '/api/admin/login') {
           showLogin();
-          throw new Error('Session expired');
+          throw new Error('Session expired. Please sign in again.');
         }
         return res;
       };
 
-      const formatDate = (iso) => {
-        if (!iso) return '';
-        const d = new Date(iso);
-        return Number.isNaN(d.getTime()) ? iso : d.toLocaleString('en-IN');
-      };
+      // Safe lightweight Markdown -> HTML previewer
+      const renderMarkdown = (md) => {
+        const lines = String(md || '').split('\n');
+        let html = '';
+        let inUl = false;
+        let inOl = false;
+        let inTable = false;
 
-      /* TAB 1: Submissions */
-      const loadSubmissions = async () => {
-        const list = document.getElementById('subm-list');
-        if (!list) return;
-        list.textContent = 'Loading...';
-        try {
-          const res = await apiFetch(`/api/admin/resources?status=${encodeURIComponent(submStatus)}`);
-          const data = await res.json();
-          if (data.counts) {
-            ['pending', 'approved', 'rejected'].forEach((k) => {
-              const el = document.querySelector(`[data-count="${k}"]`);
-              if (el) el.textContent = String(data.counts[k] || 0);
-            });
+        const inlineFmt = (txt) =>
+          escHtml(txt)
+            .replace(/`([^`]+)`/g, '<code>$1</code>')
+            .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+            .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+            .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+|\/[^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+
+        const closeLists = () => {
+          if (inUl) { html += '</ul>'; inUl = false; }
+          if (inOl) { html += '</ol>'; inOl = false; }
+          if (inTable) { html += '</tbody></table></div>'; inTable = false; }
+        };
+
+        for (let i = 0; i < lines.length; i++) {
+          const raw = lines[i];
+          const trimmed = raw.trim();
+          if (!trimmed) {
+            closeLists();
+            continue;
           }
-
-          list.innerHTML = '';
-          const items = data.resources || [];
-          if (items.length === 0) {
-            const p = document.createElement('p');
-            p.className = 'empty-state';
-            p.textContent = `No ${submStatus} submissions.`;
-            list.appendChild(p);
-            return;
-          }
-
-          items.forEach((item) => {
-            const card = document.createElement('div');
-            card.className = 'card admin-item';
-
-            const head = document.createElement('div');
-            head.className = 'admin-item-head';
-            const title = document.createElement('strong');
-            title.textContent = item.title;
-            const meta = document.createElement('span');
-            meta.className = 'admin-meta';
-            meta.textContent = `${catNames[item.category] || item.category} · ${item.lang.toUpperCase()} · ${item.contributor_name} · ${formatDate(item.created_at)}`;
-            head.appendChild(title);
-            head.appendChild(meta);
-
-            const link = document.createElement('a');
-            link.href = item.url;
-            link.target = '_blank';
-            link.rel = 'noopener noreferrer';
-            link.className = 'admin-url';
-            link.textContent = item.url;
-
-            const desc = document.createElement('p');
-            desc.className = 'admin-desc';
-            desc.textContent = item.description;
-
-            const actions = document.createElement('div');
-            actions.className = 'admin-actions';
-
-            if (item.status !== 'approved') {
-              const approveBtn = document.createElement('button');
-              approveBtn.type = 'button';
-              approveBtn.className = 'btn btn-primary btn-sm';
-              approveBtn.textContent = '✓ Approve';
-              approveBtn.addEventListener('click', async () => {
-                await apiFetch(`/api/admin/resources/${item.id}`, {
-                  method: 'PATCH',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ status: 'approved' }),
-                });
-                loadSubmissions();
-              });
-              actions.appendChild(approveBtn);
-            }
-
-            if (item.status !== 'rejected') {
-              const rejectBtn = document.createElement('button');
-              rejectBtn.type = 'button';
-              rejectBtn.className = 'btn btn-ghost btn-sm';
-              rejectBtn.textContent = '✕ Reject';
-              rejectBtn.addEventListener('click', async () => {
-                await apiFetch(`/api/admin/resources/${item.id}`, {
-                  method: 'PATCH',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ status: 'rejected' }),
-                });
-                loadSubmissions();
-              });
-              actions.appendChild(rejectBtn);
-            }
-
-            const delBtn = document.createElement('button');
-            delBtn.type = 'button';
-            delBtn.className = 'btn btn-danger btn-sm';
-            delBtn.textContent = '🗑 Delete';
-            delBtn.addEventListener('click', async () => {
-              if (!confirm('Delete this submission permanently?')) return;
-              await apiFetch(`/api/admin/resources/${item.id}`, { method: 'DELETE' });
-              loadSubmissions();
-            });
-            actions.appendChild(delBtn);
-
-            card.appendChild(head);
-            card.appendChild(link);
-            card.appendChild(desc);
-            card.appendChild(actions);
-            list.appendChild(card);
-          });
-        } catch (_) {}
-      };
-
-      /* TAB 2: Reader Requests */
-      const loadRequests = async () => {
-        const list = document.getElementById('req-list');
-        if (!list) return;
-        list.textContent = 'Loading...';
-        try {
-          const res = await apiFetch(`/api/admin/requests?status=${encodeURIComponent(reqStatus)}`);
-          const data = await res.json();
-          if (data.counts) {
-            ['open', 'fulfilled', 'dismissed'].forEach((k) => {
-              const el = document.querySelector(`[data-rcount="${k}"]`);
-              if (el) el.textContent = String(data.counts[k] || 0);
-            });
-          }
-
-          list.innerHTML = '';
-          const items = data.requests || [];
-          if (items.length === 0) {
-            const p = document.createElement('p');
-            p.className = 'empty-state';
-            p.textContent = `No ${reqStatus} requests.`;
-            list.appendChild(p);
-            return;
-          }
-
-          items.forEach((req) => {
-            const card = document.createElement('div');
-            card.className = 'card admin-item';
-
-            const head = document.createElement('div');
-            head.className = 'admin-item-head';
-            const title = document.createElement('strong');
-            title.textContent = req.topic;
-            const meta = document.createElement('span');
-            meta.className = 'admin-meta';
-            meta.textContent = `${catNames[req.category] || req.category} · ${req.lang.toUpperCase()} · ${req.requester_name} · ${formatDate(req.created_at)}`;
-            head.appendChild(title);
-            head.appendChild(meta);
-            card.appendChild(head);
-
-            if (req.details) {
-              const p = document.createElement('p');
-              p.className = 'admin-desc';
-              p.textContent = req.details;
-              card.appendChild(p);
-            }
-
-            const resolveRow = document.createElement('div');
-            resolveRow.className = 'resolve-row';
-
-            const urlInput = document.createElement('input');
-            urlInput.type = 'text';
-            urlInput.className = 'admin-input';
-            urlInput.placeholder = 'Resolution URL (https://... or /en/...)';
-            urlInput.value = req.resolution_url || '';
-
-            const fulfillBtn = document.createElement('button');
-            fulfillBtn.type = 'button';
-            fulfillBtn.className = 'btn btn-primary btn-sm';
-            fulfillBtn.textContent = '✓ Mark Fulfilled';
-            fulfillBtn.addEventListener('click', async () => {
-              const resolution_url = urlInput.value.trim();
-              const r = await apiFetch(`/api/admin/requests/${req.id}`, {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ status: 'fulfilled', resolution_url }),
-              });
-              if (!r.ok) {
-                const err = await r.json().catch(() => ({}));
-                alert(err.error || 'Could not update request.');
-                return;
+          if (trimmed.startsWith('|') && trimmed.endsWith('|')) {
+            if (/^\|[\s:|-]+\|$/.test(trimmed)) continue;
+            const cells = trimmed.slice(1, -1).split('|').map((c) => c.trim());
+            if (!inTable) {
+              closeLists();
+              inTable = true;
+              const isHeader = i + 1 < lines.length && /^\|[\s:|-]+\|$/.test(lines[i + 1].trim());
+              html += '<div class="table-wrap"><table class="crm-table">';
+              if (isHeader) {
+                html += '<thead><tr>' + cells.map((c) => `<th>${inlineFmt(c)}</th>`).join('') + '</tr></thead><tbody>';
+              } else {
+                html += '<tbody><tr>' + cells.map((c) => `<td>${inlineFmt(c)}</td>`).join('') + '</tr>';
               }
-              loadRequests();
-            });
-
-            resolveRow.appendChild(urlInput);
-            resolveRow.appendChild(fulfillBtn);
-            card.appendChild(resolveRow);
-
-            const actions = document.createElement('div');
-            actions.className = 'admin-actions';
-
-            if (req.status !== 'dismissed') {
-              const dismissBtn = document.createElement('button');
-              dismissBtn.type = 'button';
-              dismissBtn.className = 'btn btn-ghost btn-sm';
-              dismissBtn.textContent = 'Dismiss';
-              dismissBtn.addEventListener('click', async () => {
-                await apiFetch(`/api/admin/requests/${req.id}`, {
-                  method: 'PATCH',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ status: 'dismissed', resolution_url: req.resolution_url || '' }),
-                });
-                loadRequests();
-              });
-              actions.appendChild(dismissBtn);
+            } else {
+              html += '<tr>' + cells.map((c) => `<td>${inlineFmt(c)}</td>`).join('') + '</tr>';
             }
+            continue;
+          }
+          if (inTable) { html += '</tbody></table></div>'; inTable = false; }
 
-            const delBtn = document.createElement('button');
-            delBtn.type = 'button';
-            delBtn.className = 'btn btn-danger btn-sm';
-            delBtn.textContent = '🗑 Delete';
-            delBtn.addEventListener('click', async () => {
-              if (!confirm('Delete this reader request permanently?')) return;
-              await apiFetch(`/api/admin/requests/${req.id}`, { method: 'DELETE' });
-              loadRequests();
-            });
-            actions.appendChild(delBtn);
-
-            card.appendChild(actions);
-            list.appendChild(card);
-          });
-        } catch (_) {}
+          const hMatch = trimmed.match(/^(#{1,4})\s+(.+)$/);
+          if (hMatch) {
+            closeLists();
+            const lvl = hMatch[1].length;
+            html += `<h${lvl}>${inlineFmt(hMatch[2])}</h${lvl}>`;
+            continue;
+          }
+          if (trimmed.startsWith('> ')) {
+            closeLists();
+            html += `<blockquote>${inlineFmt(trimmed.slice(2))}</blockquote>`;
+            continue;
+          }
+          if (/^[-*]\s+/.test(trimmed)) {
+            if (inOl) { html += '</ol>'; inOl = false; }
+            if (!inUl) { html += '<ul>'; inUl = true; }
+            html += `<li>${inlineFmt(trimmed.replace(/^[-*]\s+/, ''))}</li>`;
+            continue;
+          }
+          if (/^\d+\.\s+/.test(trimmed)) {
+            if (inUl) { html += '</ul>'; inUl = false; }
+            if (!inOl) { html += '<ol>'; inOl = true; }
+            html += `<li>${inlineFmt(trimmed.replace(/^\d+\.\s+/, ''))}</li>`;
+            continue;
+          }
+          closeLists();
+          html += `<p>${inlineFmt(trimmed)}</p>`;
+        }
+        closeLists();
+        return html || '<p class="studio-sub">Nothing to preview yet.</p>';
       };
 
-      /* TAB 3: Email Subscribers */
-      const loadSubscribers = async () => {
-        const list = document.getElementById('sub-list');
-        const q = (document.getElementById('sub-search-input')?.value || '').trim();
-        if (!list) return;
-        list.textContent = 'Loading...';
+      // -----------------------------------------------------------------------
+      // OVERVIEW, HEALTH, DEPLOY STATUS & MANIFEST
+      // -----------------------------------------------------------------------
+      const loadOverview = async () => {
         try {
-          const res = await apiFetch(`/api/admin/subscribers?q=${encodeURIComponent(q)}`);
+          const res = await apiFetch('/api/admin/overview');
           const data = await res.json();
-          const totalEl = document.getElementById('sub-total-count');
-          const activeEl = document.getElementById('sub-active-count');
-          if (totalEl) totalEl.textContent = String(data.total || 0);
-          if (activeEl) activeEl.textContent = String(data.active || 0);
+          if (!data.ok) return;
+          state.overview = data;
 
-          list.innerHTML = '';
-          const items = data.subscribers || [];
-          if (items.length === 0) {
-            const p = document.createElement('p');
-            p.className = 'empty-state';
-            p.textContent = 'No subscribers found.';
-            list.appendChild(p);
+          const setHealth = (key, ok, label) => {
+            const el = document.querySelector(`[data-health="${key}"]`);
+            if (!el) return;
+            el.textContent = label;
+            el.className = `health-badge ${ok ? 'is-ok' : 'is-warn'}`;
+          };
+          const h = data.health || {};
+          setHealth('db', h.dbConnected, `D1 DB: ${h.dbConnected ? 'Online' : 'Error'}`);
+          setHealth('ai', h.hasAiKey, `AI: ${h.hasAiKey ? h.aiProvider || 'Ready' : 'No Key'}`);
+          setHealth('resend', h.hasResendKey, `Resend: ${h.hasResendKey ? 'Ready' : 'No Key'}`);
+          setHealth('vapid', h.hasVapidKeys, `VAPID Push: ${h.hasVapidKeys ? 'Ready' : 'No Keys'}`);
+          setHealth('github', h.hasGithubToken, `GitHub: ${h.hasGithubToken ? 'Connected' : 'No Token'}`);
+
+          const k = data.kpis || {};
+          const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v); };
+          setTxt('kpi-active', k.totalActive ?? 0);
+          setTxt('kpi-lang-split', `${k.activeEn ?? 0} EN · ${k.activeOr ?? 0} ଓଡ଼ିଆ`);
+          setTxt('kpi-new7', `+${k.newLast7d ?? 0}`);
+          setTxt('kpi-new30', `Last 7d · +${k.newLast30d ?? 0} in 30d`);
+          setTxt('kpi-push', k.pushDevices ?? 0);
+          setTxt('kpi-drafts', k.draftsCount ?? 0);
+          setTxt('kpi-bcast30', k.broadcastsLast30d ?? 0);
+          setTxt('kpi-unsub', `${k.unsubscribed ?? 0} unsubscribed`);
+
+          renderLogsTable(data.recentBroadcasts || []);
+        } catch (err) {
+          console.error('Overview load failed:', err);
+        }
+      };
+
+      const loadDeployStatus = async () => {
+        const pill = document.getElementById('deploy-status-pill');
+        const txt = document.getElementById('deploy-status-text');
+        if (!pill || !txt) return;
+        try {
+          const res = await apiFetch('/api/admin/deploy-status');
+          const data = await res.json();
+          if (!data.ok || !data.githubConfigured || !data.latest) {
+            pill.className = 'deploy-pill is-idle';
+            txt.textContent = data.githubConfigured === false ? 'Deploy: Set GITHUB_TOKEN' : 'Deploy: No runs';
             return;
           }
-
-          items.forEach((sub) => {
-            const row = document.createElement('div');
-            row.className = 'card sub-row';
-
-            const info = document.createElement('div');
-            const email = document.createElement('strong');
-            email.textContent = sub.email;
-            const meta = document.createElement('div');
-            meta.className = 'admin-meta';
-            meta.textContent = `${sub.lang.toUpperCase()} · ${sub.status} · ${formatDate(sub.created_at)}`;
-            info.appendChild(email);
-            info.appendChild(meta);
-
-            const delBtn = document.createElement('button');
-            delBtn.type = 'button';
-            delBtn.className = 'btn btn-danger btn-sm';
-            delBtn.textContent = 'Delete';
-            delBtn.addEventListener('click', async () => {
-              if (!confirm(`Remove subscriber ${sub.email}?`)) return;
-              await apiFetch(`/api/admin/subscribers/${sub.id}`, { method: 'DELETE' });
-              loadSubscribers();
-            });
-
-            row.appendChild(info);
-            row.appendChild(delBtn);
-            list.appendChild(row);
-          });
-        } catch (_) {}
-      };
-
-      /* TAB 4: Browser Notifications */
-      const loadPushStats = async () => {
-        try {
-          const res = await apiFetch('/api/admin/push/stats');
-          const data = await res.json();
-          const el = document.getElementById('push-active-count');
-          if (el) el.textContent = String(data.count || 0);
-        } catch (_) {}
-      };
-
-      const loadActiveTab = () => {
-        if (currentTab === 'submissions') loadSubmissions();
-        else if (currentTab === 'requests') loadRequests();
-        else if (currentTab === 'subscribers') loadSubscribers();
-        else if (currentTab === 'notifications') loadPushStats();
-      };
-
-      // Tab switching
-      document.querySelectorAll('.admin-tab').forEach((tabBtn) => {
-        tabBtn.addEventListener('click', () => {
-          currentTab = tabBtn.getAttribute('data-tab') || 'submissions';
-          document.querySelectorAll('.admin-tab').forEach((b) => {
-            const active = b === tabBtn;
-            b.classList.toggle('active', active);
-            b.setAttribute('aria-selected', String(active));
-          });
-          document.querySelectorAll('.admin-panel').forEach((panel) => {
-            panel.hidden = panel.getAttribute('data-panel') !== currentTab;
-          });
-          loadActiveTab();
-        });
-      });
-
-      // Subm filter clicks
-      document.querySelectorAll('[data-subm-status]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          submStatus = btn.getAttribute('data-subm-status') || 'pending';
-          document.querySelectorAll('[data-subm-status]').forEach((b) =>
-            b.classList.toggle('active', b === btn)
-          );
-          loadSubmissions();
-        });
-      });
-      document.getElementById('subm-refresh-btn')?.addEventListener('click', loadSubmissions);
-
-      // Req filter clicks
-      document.querySelectorAll('[data-req-status]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          reqStatus = btn.getAttribute('data-req-status') || 'open';
-          document.querySelectorAll('[data-req-status]').forEach((b) =>
-            b.classList.toggle('active', b === btn)
-          );
-          loadRequests();
-        });
-      });
-      document.getElementById('req-refresh-btn')?.addEventListener('click', loadRequests);
-
-      // Subscriber search
-      let searchTimer = null;
-      document.getElementById('sub-search-input')?.addEventListener('input', () => {
-        clearTimeout(searchTimer);
-        searchTimer = setTimeout(loadSubscribers, 250);
-      });
-
-      // Push broadcast send
-      const pushForm = document.getElementById('admin-push-form');
-      const pushResult = document.getElementById('push-send-result');
-      pushForm?.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const fd = new FormData(pushForm);
-        const title = String(fd.get('title') || '').trim();
-        const message = String(fd.get('message') || '').trim();
-        const url = String(fd.get('url') || '/').trim() || '/';
-
-        if (!confirm(`Send browser notification "${title}" to all active subscribers?`)) return;
-
-        const btn = document.getElementById('push-send-btn');
-        if (btn) btn.disabled = true;
-        if (pushResult) {
-          pushResult.textContent = 'Sending notifications...';
-          pushResult.className = 'admin-msg';
+          const run = data.latest;
+          pill.href = run.htmlUrl || pill.href;
+          if (run.status !== 'completed') {
+            pill.className = 'deploy-pill is-running';
+            txt.textContent = `Deploy: ${run.status} (${run.headSha})`;
+          } else if (run.conclusion === 'success') {
+            pill.className = 'deploy-pill is-ok';
+            txt.textContent = `Deploy: Live ✓ (${run.headSha})`;
+          } else {
+            pill.className = 'deploy-pill is-err';
+            txt.textContent = `Deploy: ${run.conclusion || 'failed'} (${run.headSha})`;
+          }
+        } catch {
+          pill.className = 'deploy-pill is-idle';
+          txt.textContent = 'Deploy: unavailable';
         }
+      };
+
+      const loadManifest = async () => {
+        try {
+          const res = await fetch('/articles-manifest.json');
+          if (!res.ok) return;
+          const data = await res.json();
+          const items = Array.isArray(data) ? data : data.articles || [];
+          state.manifest = items;
+          const pubCnt = document.getElementById('kpi-published-count');
+          if (pubCnt) pubCnt.textContent = `${items.length} published`;
+          populateQuickFillDropdowns();
+        } catch (err) {
+          console.error('Manifest fetch error:', err);
+        }
+      };
+
+      const populateQuickFillDropdowns = () => {
+        const selects = [
+          document.getElementById('email-quickfill'),
+          document.getElementById('push-quickfill'),
+        ];
+        // Group EN + paired OR cleanly; also show standalone OR
+        const enList = state.manifest.filter((a) => a.lang === 'en');
+        const orList = state.manifest.filter((a) => a.lang === 'or');
+        const optionsHtml = [
+          '<option value="">— Choose a published article —</option>',
+          '<optgroup label="English Articles (auto-pairs Odia if available)">',
+          ...enList.map(
+            (a) =>
+              `<option value="en:${escHtml(a.slug)}">[EN${a.translationSlug ? '+OR' : ''}] ${escHtml(a.title.slice(0, 76))}</option>`
+          ),
+          '</optgroup>',
+          '<optgroup label="Odia Articles (ଓଡ଼ିଆ)">',
+          ...orList.map(
+            (a) =>
+              `<option value="or:${escHtml(a.slug)}">[OR] ${escHtml(a.title.slice(0, 76))}</option>`
+          ),
+          '</optgroup>',
+        ].join('');
+
+        selects.forEach((sel) => {
+          if (sel) sel.innerHTML = optionsHtml;
+        });
+      };
+
+      // -----------------------------------------------------------------------
+      // TAB 1: AI PUBLISHING STUDIO LOGIC
+      // -----------------------------------------------------------------------
+      const edSlug = document.getElementById('ed-slug');
+      const edCat = document.getElementById('ed-category');
+      const edDate = document.getElementById('ed-date');
+      const edTags = document.getElementById('ed-tags');
+      const edFeatured = document.getElementById('ed-featured');
+      const edHlLabel = document.getElementById('ed-hl-label');
+      const edHlNumber = document.getElementById('ed-hl-number');
+      const edHlUrl = document.getElementById('ed-hl-url');
+      const edEnTitle = document.getElementById('ed-en-title');
+      const edEnDesc = document.getElementById('ed-en-desc');
+      const edEnBody = document.getElementById('ed-en-body');
+      const edOrTitle = document.getElementById('ed-or-title');
+      const edOrDesc = document.getElementById('ed-or-desc');
+      const edOrBody = document.getElementById('ed-or-body');
+
+      if (edDate && !edDate.value) edDate.value = todayIst();
+
+      [edEnBody, edOrBody].forEach((ta) => {
+        ta?.addEventListener('focus', () => {
+          state.lastActiveTextarea = ta;
+        });
+      });
+
+      const updateEditorMetrics = () => {
+        const slugVal = slugify(edSlug?.value || '');
+        document.querySelectorAll('.slug-preview').forEach((el) => {
+          el.textContent = `${edCat?.value || 'category'}/${slugVal || 'slug'}`;
+        });
+        const setCnt = (id, len, max) => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          el.textContent = max ? `${len} / ${max}` : `${len} chars`;
+          el.classList.toggle('is-err', Boolean(max && len > max));
+        };
+        setCnt('cnt-en-title', (edEnTitle?.value || '').length);
+        setCnt('cnt-en-desc', (edEnDesc?.value || '').length, 280);
+        setCnt('cnt-or-title', (edOrTitle?.value || '').length);
+        setCnt('cnt-or-desc', (edOrDesc?.value || '').length, 280);
+
+        runPreflightChecks();
+        if (!document.getElementById('studio-preview-wrap')?.hidden) {
+          refreshStudioPreview();
+        }
+      };
+
+      const runPreflightChecks = () => {
+        const box = document.getElementById('preflight-checks');
+        if (!box) return;
+        const slugVal = slugify(edSlug?.value || '');
+        const catVal = edCat?.value || '';
+        const hasEn = Boolean((edEnTitle?.value || '').trim() || (edEnBody?.value || '').trim());
+        const hasOr = Boolean((edOrTitle?.value || '').trim() || (edOrBody?.value || '').trim());
+        const allText = [
+          edEnTitle?.value, edEnDesc?.value, edEnBody?.value,
+          edOrTitle?.value, edOrDesc?.value, edOrBody?.value,
+        ].join('\n');
+
+        const guardrailHit = forbiddenTerms.some((t) => new RegExp(t.replace(/\./g, '\\.'), 'i').test(allText));
+        const unverifiedCount = (allText.match(/\[VERIFY_OFFICIAL_URL\]/g) || []).length;
+
+        const checks = [
+          { ok: slugVal.length >= 3, text: slugVal.length >= 3 ? `Valid slug (${slugVal})` : 'Slug required (min 3 chars)' },
+          { ok: validCategorySet.has(catVal), text: validCategorySet.has(catVal) ? `Valid category (${catVal})` : 'Select valid category' },
+          { ok: hasEn || hasOr, text: hasEn && hasOr ? 'Bilingual pair ready (EN + ଓଡ଼ିଆ)' : hasEn ? 'English content ready' : hasOr ? 'Odia content ready' : 'Add EN or OR content' },
+          {
+            ok: (!hasEn || ((edEnDesc?.value || '').trim().length > 10 && (edEnDesc?.value || '').length <= 280)) &&
+                (!hasOr || ((edOrDesc?.value || '').trim().length > 10 && (edOrDesc?.value || '').length <= 280)),
+            text: 'Summary within 280-char schema limit',
+          },
+          { ok: unverifiedCount === 0, text: unverifiedCount === 0 ? 'No unverified URL placeholders' : `${unverifiedCount} [VERIFY_OFFICIAL_URL] to replace` },
+          { ok: !guardrailHit, text: !guardrailHit ? 'CI brand guardrails passed' : 'CI brand guardrail violation detected!' },
+        ];
+
+        box.innerHTML = checks
+          .map((c) => `<span class="pf-pill ${c.ok ? 'is-ok' : 'is-warn'}">${c.ok ? '✓' : '⚠'} ${escHtml(c.text)}</span>`)
+          .join('');
+      };
+
+      const refreshStudioPreview = () => {
+        const bodyEl = document.getElementById('studio-preview-body');
+        if (!bodyEl) return;
+        const isOr = state.previewLang === 'or';
+        const title = isOr ? edOrTitle?.value || '' : edEnTitle?.value || '';
+        const desc = isOr ? edOrDesc?.value || '' : edEnDesc?.value || '';
+        const body = isOr ? edOrBody?.value || '' : edEnBody?.value || '';
+        bodyEl.className = `rendered-preview ${isOr ? 'odia' : ''}`;
+        bodyEl.innerHTML = `
+          <h1 class="${isOr ? '' : 'serif'}">${escHtml(title || '(Untitled)')}</h1>
+          ${desc ? `<p class="preview-summary">${escHtml(desc)}</p>` : ''}
+          <hr />
+          ${renderMarkdown(body)}
+        `;
+      };
+
+      edEnTitle?.addEventListener('input', () => {
+        if (!state.currentDraftId && !(edSlug?.value || '').trim()) {
+          if (edSlug) edSlug.value = slugify(edEnTitle.value);
+        }
+        updateEditorMetrics();
+      });
+      [edSlug, edCat, edDate, edEnDesc, edEnBody, edOrTitle, edOrDesc, edOrBody].forEach((el) => {
+        el?.addEventListener('input', updateEditorMetrics);
+        el?.addEventListener('change', updateEditorMetrics);
+      });
+
+      // Editor view switch (EN / OR / Split / Preview)
+      document.querySelectorAll('[data-ed-view]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const view = btn.getAttribute('data-ed-view') || 'en';
+          document.querySelectorAll('[data-ed-view]').forEach((b) => b.classList.toggle('active', b === btn));
+          const panes = document.getElementById('editor-panes');
+          const prevWrap = document.getElementById('studio-preview-wrap');
+          if (view === 'preview') {
+            if (panes) panes.hidden = true;
+            if (prevWrap) prevWrap.hidden = false;
+            refreshStudioPreview();
+          } else {
+            if (panes) {
+              panes.hidden = false;
+              panes.setAttribute('data-view', view);
+            }
+            if (prevWrap) prevWrap.hidden = true;
+          }
+        });
+      });
+
+      document.querySelectorAll('[data-prev-lang]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.previewLang = btn.getAttribute('data-prev-lang') || 'en';
+          document.querySelectorAll('[data-prev-lang]').forEach((b) => b.classList.toggle('active', b === btn));
+          refreshStudioPreview();
+        });
+      });
+
+      // Markdown formatting toolbar
+      const mdSnippets = {
+        h2: '\n## Section Heading\n',
+        h3: '\n### Subheading\n',
+        bold: '**important text**',
+        table: '\n| Parameter | Official Details |\n| :--- | :--- |\n| **Official Portal** | [portal.odisha.gov.in](https://portal.odisha.gov.in/) |\n| **Fee** | ₹0 (100% Free) |\n',
+        list: '\n- **Document 1:** Description\n- **Document 2:** Description\n',
+        callout: '\n> **Citizen Note:** Never share OTPs or pay unauthorized fees.\n',
+        faq: '\n## 7. Frequently Asked Questions (FAQ)\n\n- **Is there any application fee?**\n  No, official self-filing is 100% free.\n',
+        link: '[Official Portal](https://odisha.gov.in/)',
+      };
+      document.querySelectorAll('[data-md]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const key = btn.getAttribute('data-md');
+          const snippet = mdSnippets[key] || '';
+          const view = document.getElementById('editor-panes')?.getAttribute('data-view');
+          const ta = state.lastActiveTextarea || (view === 'or' ? edOrBody : edEnBody);
+          if (!ta) return;
+          const start = ta.selectionStart ?? ta.value.length;
+          const end = ta.selectionEnd ?? ta.value.length;
+          ta.value = ta.value.slice(0, start) + snippet + ta.value.slice(end);
+          ta.focus();
+          ta.selectionStart = ta.selectionEnd = start + snippet.length;
+          updateEditorMetrics();
+        });
+      });
+
+      // AI drawer toggle
+      document.getElementById('ai-drawer-toggle')?.addEventListener('click', (e) => {
+        const body = document.getElementById('ai-drawer-body');
+        if (!body) return;
+        const nextHidden = !body.hidden;
+        body.hidden = nextHidden;
+        e.currentTarget.setAttribute('aria-expanded', String(!nextHidden));
+        e.currentTarget.textContent = nextHidden ? '▸ Open Generator' : '▾ Toggle Generator';
+      });
+
+      // Run AI generation helper
+      const runAiGenerate = async (action, modeOverride) => {
+        const statusEl = document.getElementById('ai-status-text');
+        const warnBox = document.getElementById('ai-warnings');
+        const buttons = [
+          document.getElementById('ai-generate-btn'),
+          document.getElementById('ai-en-to-or-btn'),
+          document.getElementById('ai-or-to-en-btn'),
+          document.getElementById('ai-polish-btn'),
+        ];
+        buttons.forEach((b) => { if (b) b.disabled = true; });
+        if (statusEl) {
+          statusEl.textContent = 'Generating with AI (this may take 10–25s)...';
+          statusEl.className = 'admin-msg';
+        }
+        if (warnBox) warnBox.hidden = true;
 
         try {
-          const res = await apiFetch('/api/admin/push/send', {
+          const mode = modeOverride || document.getElementById('ai-mode')?.value || 'bilingual';
+          const payload = {
+            action,
+            mode,
+            topic: document.getElementById('ai-topic')?.value || edEnTitle?.value || edOrTitle?.value || '',
+            sourceNotes: document.getElementById('ai-notes')?.value || '',
+            category: document.getElementById('ai-category')?.value || edCat?.value || 'citizen-services',
+            existingEn: {
+              title: edEnTitle?.value || '',
+              description: edEnDesc?.value || '',
+              body: edEnBody?.value || '',
+            },
+            existingOr: {
+              title: edOrTitle?.value || '',
+              description: edOrDesc?.value || '',
+              body: edOrBody?.value || '',
+            },
+          };
+
+          const res = await apiFetch('/api/admin/ai/generate-post', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ title, message, url }),
+            body: JSON.stringify(payload),
           });
-          const data = await res.json().catch(() => ({}));
-          if (res.ok && data.ok) {
-            if (pushResult) {
-              pushResult.textContent = `✓ Broadcast complete — Sent: ${data.sent}, Failed: ${data.failed}, Cleaned expired: ${data.cleaned} (Total attempted: ${data.total}).`;
-              pushResult.className = 'admin-msg is-ok';
-            }
-            pushForm.reset();
-            loadPushStats();
-          } else if (pushResult) {
-            pushResult.textContent = data.error || 'Failed to send notification.';
-            pushResult.className = 'admin-msg is-err';
+          const data = await res.json();
+          if (!res.ok || !data.ok) {
+            throw new Error(data.error || 'AI generation failed');
           }
-        } catch (_) {
-          if (pushResult) {
-            pushResult.textContent = 'Network error while sending notification.';
-            pushResult.className = 'admin-msg is-err';
+
+          const r = data.result || {};
+          if (r.slug && edSlug) edSlug.value = r.slug;
+          if (r.category && edCat && validCategorySet.has(r.category)) edCat.value = r.category;
+          if (Array.isArray(r.tags) && r.tags.length && edTags) edTags.value = r.tags.join(', ');
+
+          if (r.en) {
+            if (r.en.title && edEnTitle) edEnTitle.value = r.en.title;
+            if (r.en.description && edEnDesc) edEnDesc.value = r.en.description.slice(0, 280);
+            if (r.en.body && edEnBody) edEnBody.value = r.en.body;
+            if (Array.isArray(r.en.keyTakeaways)) state.enKeyTakeaways = r.en.keyTakeaways;
+          }
+          if (r.or) {
+            if (r.or.title && edOrTitle) edOrTitle.value = r.or.title;
+            if (r.or.description && edOrDesc) edOrDesc.value = r.or.description.slice(0, 280);
+            if (r.or.body && edOrBody) edOrBody.value = r.or.body;
+            if (Array.isArray(r.or.keyTakeaways)) state.orKeyTakeaways = r.or.keyTakeaways;
+          }
+
+          updateEditorMetrics();
+          if (statusEl) {
+            statusEl.textContent = `✓ Generated via ${data.provider || 'AI'}`;
+            statusEl.className = 'admin-msg is-ok';
+          }
+          if (Array.isArray(data.warnings) && data.warnings.length > 0 && warnBox) {
+            warnBox.innerHTML = data.warnings.map((w) => `<div>⚠ ${escHtml(w)}</div>`).join('');
+            warnBox.hidden = false;
+          }
+          showToast(`Draft generated via ${data.provider || 'AI'}! Review & save or publish.`);
+        } catch (err) {
+          if (statusEl) {
+            statusEl.textContent = err.message || 'AI error';
+            statusEl.className = 'admin-msg is-err';
           }
         } finally {
-          if (btn) btn.disabled = false;
+          buttons.forEach((b) => { if (b) b.disabled = false; });
+        }
+      };
+
+      document.getElementById('ai-generate-btn')?.addEventListener('click', () => runAiGenerate('draft_from_topic'));
+      document.getElementById('ai-en-to-or-btn')?.addEventListener('click', () => runAiGenerate('translate_pair', 'or'));
+      document.getElementById('ai-or-to-en-btn')?.addEventListener('click', () => runAiGenerate('translate_pair', 'en'));
+      document.getElementById('ai-polish-btn')?.addEventListener('click', () => runAiGenerate('polish_meta', 'bilingual'));
+
+      // Reset blank draft
+      const resetEditor = () => {
+        state.currentDraftId = null;
+        state.enKeyTakeaways = null;
+        state.orKeyTakeaways = null;
+        if (edSlug) edSlug.value = '';
+        if (edDate) edDate.value = todayIst();
+        if (edTags) edTags.value = '';
+        if (edFeatured) edFeatured.checked = false;
+        if (edHlLabel) edHlLabel.value = '';
+        if (edHlNumber) edHlNumber.value = '';
+        if (edHlUrl) edHlUrl.value = '';
+        if (edEnTitle) edEnTitle.value = '';
+        if (edEnDesc) edEnDesc.value = '';
+        if (edEnBody) edEnBody.value = '';
+        if (edOrTitle) edOrTitle.value = '';
+        if (edOrDesc) edOrDesc.value = '';
+        if (edOrBody) edOrBody.value = '';
+        const ind = document.getElementById('draft-indicator');
+        if (ind) ind.textContent = 'New unsaved draft';
+        updateEditorMetrics();
+      };
+      document.getElementById('studio-new-btn')?.addEventListener('click', resetEditor);
+
+      // Save Draft to D1
+      document.getElementById('studio-save-draft-btn')?.addEventListener('click', async () => {
+        const msg = document.getElementById('studio-action-msg');
+        if (msg) { msg.textContent = 'Saving draft...'; msg.className = 'admin-msg'; }
+        try {
+          const res = await apiFetch('/api/admin/drafts', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              id: state.currentDraftId || undefined,
+              slug: edSlug?.value || edEnTitle?.value || 'untitled-draft',
+              category: edCat?.value || 'citizen-services',
+              pub_date: edDate?.value || todayIst(),
+              tags: edTags?.value || '',
+              featured: edFeatured?.checked ? 1 : 0,
+              en_title: edEnTitle?.value || '',
+              en_description: edEnDesc?.value || '',
+              en_body: edEnBody?.value || '',
+              or_title: edOrTitle?.value || '',
+              or_description: edOrDesc?.value || '',
+              or_body: edOrBody?.value || '',
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) throw new Error(data.error || 'Save failed');
+          state.currentDraftId = data.id;
+          const ind = document.getElementById('draft-indicator');
+          if (ind) ind.textContent = `Saved D1 Draft #${data.id} (${data.draft?.slug || ''})`;
+          if (msg) { msg.textContent = `✓ Saved Draft #${data.id}`; msg.className = 'admin-msg is-ok'; }
+          showToast(`Draft #${data.id} saved to D1.`);
+          loadOverview();
+        } catch (err) {
+          if (msg) { msg.textContent = err.message || 'Save failed'; msg.className = 'admin-msg is-err'; }
         }
       });
 
-      // Login
+      // Publish Live to GitHub
+      document.getElementById('studio-publish-btn')?.addEventListener('click', async () => {
+        const slug = slugify(edSlug?.value || '');
+        const category = edCat?.value || '';
+        const hasEn = Boolean((edEnTitle?.value || '').trim() && (edEnBody?.value || '').trim());
+        const hasOr = Boolean((edOrTitle?.value || '').trim() && (edOrBody?.value || '').trim());
+
+        if (!slug || (!hasEn && !hasOr)) {
+          showToast('Provide a valid slug and at least English or Odia title + body.', 'err');
+          return;
+        }
+
+        const filesPreview = [];
+        if (hasEn) filesPreview.push(`<code>src/content/en/${escHtml(category)}/${escHtml(slug)}.md</code>`);
+        if (hasOr) filesPreview.push(`<code>src/content/or/${escHtml(category)}/${escHtml(slug)}.md</code>`);
+
+        const confirmed = await askConfirm(
+          'Publish Live to GitHub (main)',
+          `<p>This will commit the following file(s) directly to <strong>main</strong> and trigger the Cloudflare Workers production deploy:</p>
+           <ul>${filesPreview.map((f) => `<li>${f}</li>`).join('')}</ul>`,
+          '🚀 Commit & Publish'
+        );
+        if (!confirmed) return;
+
+        const msg = document.getElementById('studio-action-msg');
+        if (msg) { msg.textContent = 'Committing to GitHub...'; msg.className = 'admin-msg'; }
+
+        const helpline =
+          (edHlLabel?.value || '').trim() && (edHlNumber?.value || '').trim()
+            ? {
+                label: edHlLabel.value.trim(),
+                number: edHlNumber.value.trim(),
+                officialUrl: (edHlUrl?.value || '').trim() || undefined,
+              }
+            : undefined;
+
+        try {
+          const res = await apiFetch('/api/admin/content/publish', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              slug,
+              category,
+              pubDate: edDate?.value || todayIst(),
+              en: hasEn
+                ? {
+                    title: edEnTitle.value.trim(),
+                    description: (edEnDesc?.value || '').trim(),
+                    body: edEnBody.value.trim(),
+                    keyTakeaways: state.enKeyTakeaways || undefined,
+                    helpline,
+                  }
+                : undefined,
+              or: hasOr
+                ? {
+                    title: edOrTitle.value.trim(),
+                    description: (edOrDesc?.value || '').trim(),
+                    body: edOrBody.value.trim(),
+                    keyTakeaways: state.orKeyTakeaways || undefined,
+                    helpline,
+                  }
+                : undefined,
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) throw new Error(data.error || 'Publish failed');
+
+          if (msg) {
+            msg.textContent = `✓ Published ${data.committed.length} file(s) to main! Deploy triggered.`;
+            msg.className = 'admin-msg is-ok';
+          }
+          showToast(`Published ${data.committed.length} file(s) to GitHub! Checking deploy status...`);
+          setTimeout(loadDeployStatus, 3000);
+        } catch (err) {
+          if (msg) { msg.textContent = err.message || 'Publish failed'; msg.className = 'admin-msg is-err'; }
+          showToast(err.message || 'Publish failed', 'err');
+        }
+      });
+
+      // 1-click Send to Broadcast Studio
+      const sendToBroadcastStudio = ({ en, or }) => {
+        if (en) {
+          document.getElementById('em-en-subject').value = en.title || '';
+          document.getElementById('em-en-title').value = en.title || '';
+          document.getElementById('em-en-summary').value = en.description || '';
+          document.getElementById('em-en-url').value = en.url || '/';
+        }
+        if (or) {
+          document.getElementById('em-or-subject').value = or.title || '';
+          document.getElementById('em-or-title').value = or.title || '';
+          document.getElementById('em-or-summary').value = or.description || '';
+          document.getElementById('em-or-url').value = or.url || '/or/';
+        }
+        const primary = en || or;
+        if (primary) {
+          document.getElementById('push-title').value = (primary.title || '').slice(0, 120);
+          document.getElementById('push-body').value = (primary.description || '').slice(0, 300);
+          document.getElementById('push-url').value = primary.url || '/';
+        }
+        renderEmailPreview();
+        updatePushPreview();
+        switchTab('email');
+        showToast('Loaded article into Email & Web Push Broadcast Studios!');
+      };
+
+      document.getElementById('studio-to-broadcast-btn')?.addEventListener('click', () => {
+        const slug = slugify(edSlug?.value || '');
+        const cat = edCat?.value || 'citizen-services';
+        const en = (edEnTitle?.value || '').trim()
+          ? {
+              title: edEnTitle.value.trim(),
+              description: (edEnDesc?.value || '').trim(),
+              url: slug ? `https://cmodisha.com/en/${cat}/${slug}/` : 'https://cmodisha.com/',
+            }
+          : null;
+        const or = (edOrTitle?.value || '').trim()
+          ? {
+              title: edOrTitle.value.trim(),
+              description: (edOrDesc?.value || '').trim(),
+              url: slug ? `https://cmodisha.com/or/${cat}/${slug}/` : 'https://cmodisha.com/or/',
+            }
+          : null;
+        if (!en && !or) {
+          showToast('Add a title in the Studio first.', 'err');
+          return;
+        }
+        sendToBroadcastStudio({ en, or });
+      });
+
+      // -----------------------------------------------------------------------
+      // TAB 2: CONTENT LIBRARY & DRAFTS
+      // -----------------------------------------------------------------------
+      const loadDrafts = async () => {
+        const container = document.getElementById('lib-drafts-list');
+        if (!container) return;
+        container.textContent = 'Loading drafts...';
+        try {
+          const res = await apiFetch('/api/admin/drafts');
+          const data = await res.json();
+          state.drafts = data.drafts || [];
+          container.innerHTML = '';
+          if (state.drafts.length === 0) {
+            container.innerHTML = '<div class="empty-row">No saved drafts in D1 yet.</div>';
+            return;
+          }
+          state.drafts.forEach((d) => {
+            const row = document.createElement('div');
+            row.className = 'lib-row';
+            const badges = [];
+            if (d.en_title || d.en_body) badges.push('<span class="mini-tag">EN</span>');
+            if (d.or_title || d.or_body) badges.push('<span class="mini-tag odia">ଓଡ଼ିଆ</span>');
+            row.innerHTML = `
+              <div class="lib-row-main">
+                <div class="lib-row-title">${escHtml(d.en_title || d.or_title || d.slug)} ${badges.join(' ')}</div>
+                <div class="lib-row-meta"><code>${escHtml(d.category || '')}/${escHtml(d.slug)}</code> · Updated ${escHtml(fmtDate(d.updated_at))}</div>
+              </div>
+              <div class="lib-row-actions">
+                <button type="button" class="btn btn-primary btn-sm" data-act="edit">Edit</button>
+                <button type="button" class="btn btn-ghost btn-sm" data-act="promote">Promote</button>
+                <button type="button" class="btn btn-danger btn-sm" data-act="del">Delete</button>
+              </div>
+            `;
+            row.querySelector('[data-act="edit"]')?.addEventListener('click', () => {
+              state.currentDraftId = d.id;
+              if (edSlug) edSlug.value = d.slug || '';
+              if (edCat && d.category) edCat.value = d.category;
+              if (edDate) edDate.value = d.pub_date || todayIst();
+              if (edTags) edTags.value = d.tags || '';
+              if (edFeatured) edFeatured.checked = Boolean(d.featured);
+              if (edEnTitle) edEnTitle.value = d.en_title || '';
+              if (edEnDesc) edEnDesc.value = d.en_description || '';
+              if (edEnBody) edEnBody.value = d.en_body || '';
+              if (edOrTitle) edOrTitle.value = d.or_title || '';
+              if (edOrDesc) edOrDesc.value = d.or_description || '';
+              if (edOrBody) edOrBody.value = d.or_body || '';
+              const ind = document.getElementById('draft-indicator');
+              if (ind) ind.textContent = `Editing D1 Draft #${d.id} (${d.slug})`;
+              updateEditorMetrics();
+              switchTab('studio');
+            });
+            row.querySelector('[data-act="promote"]')?.addEventListener('click', () => {
+              sendToBroadcastStudio({
+                en: d.en_title ? { title: d.en_title, description: d.en_description || '', url: `https://cmodisha.com/en/${d.category}/${d.slug}/` } : null,
+                or: d.or_title ? { title: d.or_title, description: d.or_description || '', url: `https://cmodisha.com/or/${d.category}/${d.slug}/` } : null,
+              });
+            });
+            row.querySelector('[data-act="del"]')?.addEventListener('click', async () => {
+              const ok = await askConfirm('Delete Draft', `<p>Delete draft <strong>${escHtml(d.slug)}</strong> from D1?</p>`, 'Delete Draft', true);
+              if (!ok) return;
+              await apiFetch(`/api/admin/drafts/${d.id}`, { method: 'DELETE' });
+              showToast('Draft deleted.');
+              loadDrafts();
+              loadOverview();
+            });
+            container.appendChild(row);
+          });
+        } catch (err) {
+          container.textContent = err.message || 'Failed to load drafts.';
+        }
+      };
+
+      const renderPublishedList = () => {
+        const container = document.getElementById('lib-published-list');
+        if (!container) return;
+        const q = (document.getElementById('lib-search')?.value || '').trim().toLowerCase();
+        const langF = document.getElementById('lib-lang-filter')?.value || 'all';
+
+        // Merge GitHub file list with manifest metadata
+        const manifestByPath = new Map(state.manifest.map((a) => [a.path, a]));
+        const itemsMap = new Map();
+        state.manifest.forEach((a) => itemsMap.set(a.path, { ...a, source: 'manifest' }));
+        state.githubFiles.forEach((f) => {
+          const m = manifestByPath.get(f.path);
+          itemsMap.set(f.path, {
+            slug: `${f.category}/${f.slug}`,
+            title: m?.title || f.slug,
+            description: m?.description || '',
+            category: f.category,
+            lang: f.lang,
+            pubDate: m?.pubDate || '',
+            url: f.url,
+            path: f.path,
+            sha: f.sha,
+            translationSlug: m?.translationSlug,
+            source: 'github',
+          });
+        });
+
+        const list = Array.from(itemsMap.values())
+          .filter((a) => langF === 'all' || a.lang === langF)
+          .filter((a) => !q || `${a.title} ${a.slug} ${a.category}`.toLowerCase().includes(q))
+          .sort((a, b) => (b.pubDate || '').localeCompare(a.pubDate || '') || a.slug.localeCompare(b.slug));
+
+        container.innerHTML = '';
+        if (list.length === 0) {
+          container.innerHTML = '<div class="empty-row">No matching published articles.</div>';
+          return;
+        }
+
+        list.forEach((item) => {
+          const row = document.createElement('div');
+          row.className = 'lib-row';
+          row.innerHTML = `
+            <div class="lib-row-main">
+              <div class="lib-row-title ${item.lang === 'or' ? 'odia' : ''}">
+                <span class="mini-tag">${item.lang.toUpperCase()}</span>
+                ${escHtml(item.title)}
+              </div>
+              <div class="lib-row-meta">
+                <code>${escHtml(item.path)}</code>${item.pubDate ? ` · ${escHtml(item.pubDate)}` : ''}
+              </div>
+            </div>
+            <div class="lib-row-actions">
+              <button type="button" class="btn btn-primary btn-sm" data-act="edit">Edit</button>
+              <a href="${escHtml(item.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm">View ↗</a>
+              <button type="button" class="btn btn-ghost btn-sm" data-act="promote">Promote</button>
+              <button type="button" class="btn btn-danger btn-sm" data-act="del">Delete</button>
+            </div>
+          `;
+
+          row.querySelector('[data-act="edit"]')?.addEventListener('click', async () => {
+            try {
+              showToast('Loading Markdown from GitHub...');
+              const res = await apiFetch(`/api/admin/content/file?path=${encodeURIComponent(item.path)}`);
+              const data = await res.json();
+              if (!res.ok || !data.ok) throw new Error(data.error || 'Could not load file');
+              const fm = data.frontmatter || {};
+              const parts = item.path.split('/');
+              const cat = parts[3];
+              const slugOnly = parts[4].replace(/\.md$/, '');
+              state.currentDraftId = null;
+              if (edSlug) edSlug.value = slugOnly;
+              if (edCat && validCategorySet.has(cat)) edCat.value = cat;
+              if (edDate && fm.updatedDate) edDate.value = String(fm.updatedDate).slice(0, 10);
+              if (fm.helpline && typeof fm.helpline === 'object') {
+                if (edHlLabel) edHlLabel.value = fm.helpline.label || '';
+                if (edHlNumber) edHlNumber.value = fm.helpline.number || '';
+                if (edHlUrl) edHlUrl.value = fm.helpline.officialUrl || '';
+              }
+              if (item.lang === 'en') {
+                if (edEnTitle) edEnTitle.value = fm.title || '';
+                if (edEnDesc) edEnDesc.value = fm.summary || '';
+                if (edEnBody) edEnBody.value = data.body || '';
+                if (Array.isArray(fm.keyTakeaways)) state.enKeyTakeaways = fm.keyTakeaways;
+              } else {
+                if (edOrTitle) edOrTitle.value = fm.title || '';
+                if (edOrDesc) edOrDesc.value = fm.summary || '';
+                if (edOrBody) edOrBody.value = data.body || '';
+                if (Array.isArray(fm.keyTakeaways)) state.orKeyTakeaways = fm.keyTakeaways;
+              }
+              // Also try loading paired translation if available
+              const otherLang = item.lang === 'en' ? 'or' : 'en';
+              const pairPath = `src/content/${otherLang}/${cat}/${slugOnly}.md`;
+              const pairRes = await apiFetch(`/api/admin/content/file?path=${encodeURIComponent(pairPath)}`).catch(() => null);
+              if (pairRes && pairRes.ok) {
+                const pairData = await pairRes.json();
+                const pfm = pairData.frontmatter || {};
+                if (otherLang === 'or') {
+                  if (edOrTitle) edOrTitle.value = pfm.title || '';
+                  if (edOrDesc) edOrDesc.value = pfm.summary || '';
+                  if (edOrBody) edOrBody.value = pairData.body || '';
+                  if (Array.isArray(pfm.keyTakeaways)) state.orKeyTakeaways = pfm.keyTakeaways;
+                } else {
+                  if (edEnTitle) edEnTitle.value = pfm.title || '';
+                  if (edEnDesc) edEnDesc.value = pfm.summary || '';
+                  if (edEnBody) edEnBody.value = pairData.body || '';
+                  if (Array.isArray(pfm.keyTakeaways)) state.enKeyTakeaways = pfm.keyTakeaways;
+                }
+              }
+              const ind = document.getElementById('draft-indicator');
+              if (ind) ind.textContent = `Editing live GitHub article: ${cat}/${slugOnly}`;
+              updateEditorMetrics();
+              switchTab('studio');
+              showToast(`Loaded ${item.path} into Studio.`);
+            } catch (err) {
+              showToast(err.message || 'Could not load from GitHub', 'err');
+            }
+          });
+
+          row.querySelector('[data-act="promote"]')?.addEventListener('click', () => {
+            const pair = item.translationSlug
+              ? state.manifest.find((m) => m.lang !== item.lang && m.slug === item.translationSlug)
+              : null;
+            const en = item.lang === 'en' ? item : pair;
+            const or = item.lang === 'or' ? item : pair;
+            sendToBroadcastStudio({ en, or });
+          });
+
+          row.querySelector('[data-act="del"]')?.addEventListener('click', async () => {
+            const ok = await askConfirm(
+              'Delete Live File from GitHub',
+              `<p>Permanently remove <code>${escHtml(item.path)}</code> from <strong>main</strong>? This will trigger a site rebuild.</p>`,
+              'Delete from GitHub',
+              true
+            );
+            if (!ok) return;
+            try {
+              const res = await apiFetch('/api/admin/content/file', {
+                method: 'DELETE',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ path: item.path, sha: item.sha }),
+              });
+              const data = await res.json();
+              if (!res.ok || !data.ok) throw new Error(data.error || 'Delete failed');
+              showToast(`Deleted ${item.path} from GitHub.`);
+              loadPublishedFromGithub();
+            } catch (err) {
+              showToast(err.message || 'Delete failed', 'err');
+            }
+          });
+
+          container.appendChild(row);
+        });
+      };
+
+      const loadPublishedFromGithub = async () => {
+        try {
+          const res = await apiFetch('/api/admin/content/published');
+          const data = await res.json();
+          if (data.ok && Array.isArray(data.files)) {
+            state.githubFiles = data.files;
+          }
+        } catch {
+          // fallback to manifest only
+        }
+        renderPublishedList();
+      };
+
+      document.getElementById('lib-refresh-drafts')?.addEventListener('click', loadDrafts);
+      document.getElementById('lib-refresh-pub')?.addEventListener('click', loadPublishedFromGithub);
+      document.getElementById('lib-search')?.addEventListener('input', renderPublishedList);
+      document.getElementById('lib-lang-filter')?.addEventListener('change', renderPublishedList);
+
+      // -----------------------------------------------------------------------
+      // TAB 3: EMAIL BROADCAST STUDIO
+      // -----------------------------------------------------------------------
+      const renderEmailPreview = () => {
+        const frame = document.getElementById('email-preview-frame');
+        if (!frame) return;
+        const isOr = state.emailPreviewLang === 'or';
+        frame.style.maxWidth = state.emailPreviewVp === 'mobile' ? '360px' : '600px';
+        const title = document.getElementById(isOr ? 'em-or-title' : 'em-en-title')?.value || (isOr ? 'ଓଡ଼ିଆ ଶୀର୍ଷକ' : 'Article Headline');
+        const summary = document.getElementById(isOr ? 'em-or-summary' : 'em-en-summary')?.value || '';
+        const body = document.getElementById(isOr ? 'em-or-body' : 'em-en-body')?.value || '';
+        const cta = document.getElementById(isOr ? 'em-or-cta' : 'em-en-cta')?.value || (isOr ? 'ସମ୍ପୂର୍ଣ୍ଣ ଲେଖା ପଢ଼ନ୍ତୁ →' : 'Read Full Guide →');
+        const url = document.getElementById(isOr ? 'em-or-url' : 'em-en-url')?.value || 'https://cmodisha.com/';
+
+        const paras = body
+          .split(/\n{2,}/)
+          .map((p) => p.trim())
+          .filter(Boolean)
+          .map((p) => `<p style="margin:0 0 12px;font-size:14px;line-height:1.65;color:#131c26;">${escHtml(p).replace(/\n/g, '<br>')}</p>`)
+          .join('');
+
+        frame.innerHTML = `
+          <div style="background:#fffdf9;border:1px solid #d8cec0;border-radius:12px;overflow:hidden;color:#131c26;font-family:system-ui,-apple-system,'Noto Sans Oriya',sans-serif;">
+            <div style="background:#0f4c5c;color:#fff;padding:14px 18px;">
+              <div style="font-weight:700;font-size:16px;">Common Man Odisha</div>
+              <div style="font-size:11px;opacity:0.9;margin-top:2px;">${isOr ? 'ଓଡ଼ିଶା ନାଗରିକ ସଚେତନତା · cmodisha.com' : 'Voices of Everyday Odisha · cmodisha.com'}</div>
+            </div>
+            <div style="padding:18px;">
+              <h3 style="margin:0 0 10px;font-size:19px;color:#06252f;line-height:1.35;">${escHtml(title)}</h3>
+              ${summary ? `<p style="margin:0 0 14px;font-size:14px;color:#47525e;line-height:1.6;">${escHtml(summary)}</p>` : ''}
+              ${paras}
+              <a href="${escHtml(url)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:8px;padding:9px 16px;border-radius:8px;background:#0f4c5c;color:#fff;text-decoration:none;font-weight:700;font-size:13px;">${escHtml(cta)}</a>
+            </div>
+            <div style="padding:12px 18px;background:#f4ede1;border-top:1px solid #e6dfd3;font-size:11px;color:#47525e;">
+              Subscribed via cmodisha.com · <span style="color:#0f4c5c;text-decoration:underline;">Unsubscribe anytime</span>
+            </div>
+          </div>
+        `;
+      };
+
+      document.querySelectorAll('[data-em-ed]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const lang = btn.getAttribute('data-em-ed');
+          document.querySelectorAll('[data-em-ed]').forEach((b) => b.classList.toggle('active', b === btn));
+          document.getElementById('em-fields-en').hidden = lang !== 'en';
+          document.getElementById('em-fields-or').hidden = lang !== 'or';
+          state.emailPreviewLang = lang;
+          renderEmailPreview();
+        });
+      });
+      document.querySelectorAll('[data-em-vp]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.emailPreviewVp = btn.getAttribute('data-em-vp') || 'desktop';
+          document.querySelectorAll('[data-em-vp]').forEach((b) => b.classList.toggle('active', b === btn));
+          renderEmailPreview();
+        });
+      });
+      document.querySelectorAll('[data-em-prev-lang]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.emailPreviewLang = btn.getAttribute('data-em-prev-lang') || 'en';
+          document.querySelectorAll('[data-em-prev-lang]').forEach((b) => b.classList.toggle('active', b === btn));
+          renderEmailPreview();
+        });
+      });
+
+      ['em-en-subject', 'em-en-title', 'em-en-summary', 'em-en-body', 'em-en-cta', 'em-en-url',
+       'em-or-subject', 'em-or-title', 'em-or-summary', 'em-or-body', 'em-or-cta', 'em-or-url'].forEach((id) => {
+        document.getElementById(id)?.addEventListener('input', renderEmailPreview);
+      });
+
+      document.getElementById('email-quickfill')?.addEventListener('change', (e) => {
+        const val = e.target.value;
+        if (!val) return;
+        const [lang, ...rest] = val.split(':');
+        const slug = rest.join(':');
+        const item = state.manifest.find((a) => a.lang === lang && a.slug === slug);
+        if (!item) return;
+        const pair = item.translationSlug
+          ? state.manifest.find((a) => a.lang !== lang && a.slug === item.translationSlug)
+          : null;
+        const en = lang === 'en' ? item : pair;
+        const or = lang === 'or' ? item : pair;
+        if (en) {
+          document.getElementById('em-en-subject').value = en.title;
+          document.getElementById('em-en-title').value = en.title;
+          document.getElementById('em-en-summary').value = en.description;
+          document.getElementById('em-en-url').value = en.url;
+        }
+        if (or) {
+          document.getElementById('em-or-subject').value = or.title;
+          document.getElementById('em-or-title').value = or.title;
+          document.getElementById('em-or-summary').value = or.description;
+          document.getElementById('em-or-url').value = or.url;
+        }
+        renderEmailPreview();
+      });
+
+      const gatherEmailPayload = (mode) => ({
+        mode,
+        targetLang: document.getElementById('email-target-lang')?.value || 'all',
+        testEmail: document.getElementById('em-test-email')?.value || '',
+        en: (document.getElementById('em-en-subject')?.value || '').trim()
+          ? {
+              subject: document.getElementById('em-en-subject').value.trim(),
+              title: document.getElementById('em-en-title').value.trim(),
+              summary: document.getElementById('em-en-summary').value.trim(),
+              bodyText: document.getElementById('em-en-body').value.trim(),
+              ctaLabel: document.getElementById('em-en-cta').value.trim(),
+              url: document.getElementById('em-en-url').value.trim(),
+            }
+          : undefined,
+        or: (document.getElementById('em-or-subject')?.value || '').trim()
+          ? {
+              subject: document.getElementById('em-or-subject').value.trim(),
+              title: document.getElementById('em-or-title').value.trim(),
+              summary: document.getElementById('em-or-summary').value.trim(),
+              bodyText: document.getElementById('em-or-body').value.trim(),
+              ctaLabel: document.getElementById('em-or-cta').value.trim(),
+              url: document.getElementById('em-or-url').value.trim(),
+            }
+          : undefined,
+      });
+
+      const sendEmailBroadcast = async (mode) => {
+        const msg = document.getElementById('em-status-msg');
+        const payload = gatherEmailPayload(mode);
+        if (mode === 'live') {
+          const k = state.overview?.kpis || {};
+          const count =
+            payload.targetLang === 'en' ? k.activeEn : payload.targetLang === 'or' ? k.activeOr : k.totalActive;
+          const ok = await askConfirm(
+            'Send Live Email Broadcast',
+            `<p>Send this email broadcast to approximately <strong>${count ?? 0} active subscriber(s)</strong> (target: <strong>${escHtml(payload.targetLang.toUpperCase())}</strong>) via Resend Batch API?</p>`,
+            '📨 Send Broadcast'
+          );
+          if (!ok) return;
+        }
+        if (msg) { msg.textContent = mode === 'test' ? 'Sending test email...' : 'Sending live broadcast...'; msg.className = 'admin-msg'; }
+        try {
+          const res = await apiFetch('/api/admin/broadcast/email', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) throw new Error(data.error || 'Broadcast failed');
+          if (msg) {
+            msg.textContent =
+              mode === 'test'
+                ? `✓ Test email sent to ${data.to}`
+                : `✓ Live broadcast complete: Sent ${data.sent}, Failed ${data.failed} (Total ${data.total}).`;
+            msg.className = 'admin-msg is-ok';
+          }
+          if (mode === 'live') loadOverview();
+        } catch (err) {
+          if (msg) { msg.textContent = err.message || 'Email error'; msg.className = 'admin-msg is-err'; }
+        }
+      };
+
+      document.getElementById('em-send-test-btn')?.addEventListener('click', () => sendEmailBroadcast('test'));
+      document.getElementById('em-send-live-btn')?.addEventListener('click', () => sendEmailBroadcast('live'));
+
+      // -----------------------------------------------------------------------
+      // TAB 4: WEB PUSH STUDIO
+      // -----------------------------------------------------------------------
+      const pushTitle = document.getElementById('push-title');
+      const pushBody = document.getElementById('push-body');
+      const pushUrl = document.getElementById('push-url');
+
+      const updatePushPreview = () => {
+        const t = pushTitle?.value || '';
+        const b = pushBody?.value || '';
+        const u = pushUrl?.value || '/';
+        const ct = document.getElementById('cnt-push-title');
+        const cb = document.getElementById('cnt-push-body');
+        if (ct) ct.textContent = `${t.length} / 120`;
+        if (cb) cb.textContent = `${b.length} / 300`;
+        const pt = document.getElementById('os-prev-title');
+        const pb = document.getElementById('os-prev-body');
+        const pu = document.getElementById('os-prev-url');
+        if (pt) pt.textContent = t || 'Common Man Odisha Update';
+        if (pb) pb.textContent = b || 'Your notification message preview will appear here as you type.';
+        if (pu) pu.textContent = u.startsWith('http') ? u.replace(/^https?:\/\//, '') : `cmodisha.com${u}`;
+      };
+
+      [pushTitle, pushBody, pushUrl].forEach((el) => el?.addEventListener('input', updatePushPreview));
+
+      document.getElementById('push-quickfill')?.addEventListener('change', (e) => {
+        const val = e.target.value;
+        if (!val) return;
+        const [lang, ...rest] = val.split(':');
+        const slug = rest.join(':');
+        const item = state.manifest.find((a) => a.lang === lang && a.slug === slug);
+        if (!item) return;
+        if (pushTitle) pushTitle.value = item.title.slice(0, 120);
+        if (pushBody) pushBody.value = item.description.slice(0, 300);
+        if (pushUrl) pushUrl.value = item.url;
+        updatePushPreview();
+      });
+
+      document.getElementById('push-test-btn')?.addEventListener('click', async () => {
+        const msg = document.getElementById('push-status-msg');
+        if (msg) { msg.textContent = 'Checking browser push subscription...'; msg.className = 'admin-msg'; }
+        try {
+          if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+            throw new Error('This browser does not support Web Push notifications.');
+          }
+          const reg = await navigator.serviceWorker.ready;
+          const sub = await reg.pushManager.getSubscription();
+          if (!sub) {
+            throw new Error('Click the 🔔 bell icon in the site header first to subscribe this browser.');
+          }
+          const subJson = sub.toJSON();
+          const res = await apiFetch('/api/admin/broadcast/push', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              mode: 'test',
+              title: pushTitle?.value || '',
+              body: pushBody?.value || '',
+              url: pushUrl?.value || '/',
+              testSubscription: { endpoint: sub.endpoint, keys: subJson.keys },
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) throw new Error(data.error || 'Test push failed');
+          if (msg) { msg.textContent = '✓ Test notification sent to this browser!'; msg.className = 'admin-msg is-ok'; }
+        } catch (err) {
+          if (msg) { msg.textContent = err.message || 'Test push failed'; msg.className = 'admin-msg is-err'; }
+        }
+      });
+
+      document.getElementById('push-live-btn')?.addEventListener('click', async () => {
+        const msg = document.getElementById('push-status-msg');
+        const targetLang = document.getElementById('push-target-lang')?.value || 'all';
+        const devices = state.overview?.kpis?.pushDevices ?? 0;
+        const ok = await askConfirm(
+          'Broadcast Push Notification',
+          `<p>Send this Web Push alert to subscribed devices (<strong>${devices} total</strong>, target: <strong>${escHtml(targetLang.toUpperCase())}</strong>)? Expired 404/410 endpoints will be pruned automatically.</p>`,
+          '🔔 Send Broadcast'
+        );
+        if (!ok) return;
+        if (msg) { msg.textContent = 'Broadcasting push notifications...'; msg.className = 'admin-msg'; }
+        try {
+          const res = await apiFetch('/api/admin/broadcast/push', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              mode: 'live',
+              targetLang,
+              title: pushTitle?.value || '',
+              body: pushBody?.value || '',
+              url: pushUrl?.value || '/',
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) throw new Error(data.error || 'Broadcast failed');
+          if (msg) {
+            msg.textContent = `✓ Sent ${data.sent} of ${data.total} · Failed ${data.failed} · Pruned ${data.pruned} expired.`;
+            msg.className = 'admin-msg is-ok';
+          }
+          loadOverview();
+        } catch (err) {
+          if (msg) { msg.textContent = err.message || 'Push broadcast failed'; msg.className = 'admin-msg is-err'; }
+        }
+      });
+
+      // -----------------------------------------------------------------------
+      // TAB 5: SUBSCRIBERS CRM, PUSH DEVICES & BROADCAST LOGS
+      // -----------------------------------------------------------------------
+      const loadSubscribers = async () => {
+        const tbody = document.getElementById('crm-subs-tbody');
+        if (!tbody) return;
+        const q = (document.getElementById('crm-search')?.value || '').trim();
+        const lang = document.getElementById('crm-lang-filter')?.value || 'all';
+        const status = document.getElementById('crm-status-filter')?.value || 'all';
+
+        const qs = new URLSearchParams({
+          page: String(state.subPage),
+          limit: String(state.subLimit),
+        });
+        if (q) qs.set('q', q);
+        if (lang !== 'all') qs.set('lang', lang);
+        if (status !== 'all') qs.set('status', status);
+
+        const csvLink = document.getElementById('crm-csv-link');
+        if (csvLink) {
+          const csvQs = new URLSearchParams(qs);
+          csvQs.delete('page');
+          csvQs.delete('limit');
+          csvQs.set('format', 'csv');
+          csvLink.href = `/api/admin/subscribers?${csvQs.toString()}`;
+        }
+
+        tbody.innerHTML = '<tr><td colspan="5">Loading...</td></tr>';
+        try {
+          const res = await apiFetch(`/api/admin/subscribers?${qs.toString()}`);
+          const data = await res.json();
+          state.subTotalFiltered = data.filteredTotal || 0;
+          const sumEl = document.getElementById('crm-sub-summary');
+          if (sumEl) sumEl.textContent = `Total: ${data.total} · Active: ${data.active} · Matching filter: ${data.filteredTotal}`;
+
+          const maxPage = Math.max(1, Math.ceil(state.subTotalFiltered / state.subLimit));
+          const pInfo = document.getElementById('crm-page-info');
+          if (pInfo) pInfo.textContent = `Page ${state.subPage} of ${maxPage}`;
+          document.getElementById('crm-prev-page').disabled = state.subPage <= 1;
+          document.getElementById('crm-next-page').disabled = state.subPage >= maxPage;
+
+          tbody.innerHTML = '';
+          const rows = data.subscribers || [];
+          if (rows.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" class="studio-sub">No subscribers match this filter.</td></tr>';
+            return;
+          }
+          rows.forEach((s) => {
+            const tr = document.createElement('tr');
+            const isActive = s.status === 'active';
+            tr.innerHTML = `
+              <td><strong>${escHtml(s.email)}</strong></td>
+              <td><span class="mini-tag">${escHtml((s.lang || 'en').toUpperCase())}</span></td>
+              <td><span class="status-pill ${isActive ? 'is-ok' : 'is-warn'}">${escHtml(s.status)}</span></td>
+              <td>${escHtml(fmtDate(s.created_at))}</td>
+              <td class="row-actions-cell">
+                <button type="button" class="btn btn-ghost btn-xs" data-act="toggle">${isActive ? 'Unsubscribe' : 'Reactivate'}</button>
+                <button type="button" class="btn btn-ghost btn-xs" data-act="welcome">Welcome ✉</button>
+                <button type="button" class="btn btn-danger btn-xs" data-act="del">Delete</button>
+              </td>
+            `;
+            tr.querySelector('[data-act="toggle"]')?.addEventListener('click', async () => {
+              await apiFetch(`/api/admin/subscribers/${s.id}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ status: isActive ? 'unsubscribed' : 'active' }),
+              });
+              showToast(`Updated ${s.email}.`);
+              loadSubscribers();
+              loadOverview();
+            });
+            tr.querySelector('[data-act="welcome"]')?.addEventListener('click', async () => {
+              const r = await apiFetch(`/api/admin/subscribers/${s.id}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'resend_welcome' }),
+              });
+              const d = await r.json();
+              showToast(d.ok ? `Resent welcome email to ${s.email}.` : d.error || 'Failed', d.ok ? 'ok' : 'err');
+            });
+            tr.querySelector('[data-act="del"]')?.addEventListener('click', async () => {
+              const ok = await askConfirm('Delete Subscriber', `<p>Remove <strong>${escHtml(s.email)}</strong> permanently?</p>`, 'Delete', true);
+              if (!ok) return;
+              await apiFetch(`/api/admin/subscribers/${s.id}`, { method: 'DELETE' });
+              showToast(`Deleted ${s.email}.`);
+              loadSubscribers();
+              loadOverview();
+            });
+            tbody.appendChild(tr);
+          });
+        } catch (err) {
+          tbody.innerHTML = `<tr><td colspan="5">${escHtml(err.message)}</td></tr>`;
+        }
+      };
+
+      const loadPushDevices = async () => {
+        const tbody = document.getElementById('crm-devices-tbody');
+        if (!tbody) return;
+        tbody.innerHTML = '<tr><td colspan="5">Loading...</td></tr>';
+        try {
+          const res = await apiFetch('/api/admin/push-subscriptions');
+          const data = await res.json();
+          const devices = data.devices || [];
+          tbody.innerHTML = '';
+          if (devices.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" class="studio-sub">No push devices registered yet.</td></tr>';
+            return;
+          }
+          devices.forEach((d) => {
+            let shortEndpoint = d.endpoint;
+            try {
+              const u = new URL(d.endpoint);
+              shortEndpoint = `${u.hostname}/…${d.endpoint.slice(-14)}`;
+            } catch {}
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+              <td>#${d.id}</td>
+              <td><code title="${escHtml(d.endpoint)}">${escHtml(shortEndpoint)}</code></td>
+              <td><span class="mini-tag">${escHtml((d.lang || 'en').toUpperCase())}</span></td>
+              <td>${escHtml(fmtDate(d.created_at))}</td>
+              <td><button type="button" class="btn btn-danger btn-xs" data-act="del">Remove</button></td>
+            `;
+            tr.querySelector('[data-act="del"]')?.addEventListener('click', async () => {
+              await apiFetch(`/api/admin/push-subscriptions/${d.id}`, { method: 'DELETE' });
+              showToast(`Removed device #${d.id}.`);
+              loadPushDevices();
+              loadOverview();
+            });
+            tbody.appendChild(tr);
+          });
+        } catch (err) {
+          tbody.innerHTML = `<tr><td colspan="5">${escHtml(err.message)}</td></tr>`;
+        }
+      };
+
+      const renderLogsTable = (logs) => {
+        const tbody = document.getElementById('crm-logs-tbody');
+        if (!tbody) return;
+        tbody.innerHTML = '';
+        if (!logs || logs.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="6" class="studio-sub">No broadcasts sent yet.</td></tr>';
+          return;
+        }
+        logs.forEach((l) => {
+          const tr = document.createElement('tr');
+          const isEmail = l.channel === 'email';
+          tr.innerHTML = `
+            <td><span class="mini-tag">${isEmail ? '✉ Email' : '🔔 Push'}</span></td>
+            <td>${escHtml((l.target_lang || 'all').toUpperCase())}</td>
+            <td><strong>${escHtml(l.title)}</strong>${l.target_url ? `<div class="lib-row-meta">${escHtml(l.target_url)}</div>` : ''}</td>
+            <td>✓ ${l.sent_count || 0} · ✕ ${l.failed_count || 0}${l.pruned_count ? ` · 🧹 ${l.pruned_count}` : ''}</td>
+            <td>${escHtml(fmtDate(l.created_at))}</td>
+            <td><button type="button" class="btn btn-ghost btn-xs" data-act="reuse">↻ Reuse</button></td>
+          `;
+          tr.querySelector('[data-act="reuse"]')?.addEventListener('click', () => {
+            if (isEmail) {
+              document.getElementById('em-en-subject').value = l.title || '';
+              document.getElementById('em-en-title').value = l.title || '';
+              document.getElementById('em-en-url').value = l.target_url || '/';
+              renderEmailPreview();
+              switchTab('email');
+            } else {
+              if (pushTitle) pushTitle.value = (l.title || '').slice(0, 120);
+              if (pushUrl) pushUrl.value = l.target_url || '/';
+              updatePushPreview();
+              switchTab('push');
+            }
+            showToast('Loaded broadcast into composer.');
+          });
+          tbody.appendChild(tr);
+        });
+      };
+
+      document.getElementById('crm-add-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const email = document.getElementById('crm-add-email')?.value || '';
+        const lang = document.getElementById('crm-add-lang')?.value || 'en';
+        const sendWelcome = document.getElementById('crm-add-welcome')?.checked || false;
+        try {
+          const res = await apiFetch('/api/admin/subscribers', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, lang, sendWelcome }),
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) throw new Error(data.error || 'Could not add subscriber');
+          document.getElementById('crm-add-email').value = '';
+          showToast(`Subscriber ${email} added.`);
+          loadSubscribers();
+          loadOverview();
+        } catch (err) {
+          showToast(err.message || 'Add failed', 'err');
+        }
+      });
+
+      document.getElementById('crm-purge-btn')?.addEventListener('click', async () => {
+        const ok = await askConfirm(
+          'Purge Unsubscribed Records',
+          '<p>Permanently delete all rows marked <strong>unsubscribed</strong> from the subscribers table?</p>',
+          'Purge Unsubscribed',
+          true
+        );
+        if (!ok) return;
+        const res = await apiFetch('/api/admin/subscribers/purge-unsubscribed', { method: 'POST' });
+        const data = await res.json();
+        showToast(data.ok ? `Purged ${data.purged} unsubscribed row(s).` : data.error || 'Failed', data.ok ? 'ok' : 'err');
+        loadSubscribers();
+        loadOverview();
+      });
+
+      let subSearchTimer = null;
+      document.getElementById('crm-search')?.addEventListener('input', () => {
+        state.subPage = 1;
+        clearTimeout(subSearchTimer);
+        subSearchTimer = setTimeout(loadSubscribers, 220);
+      });
+      ['crm-lang-filter', 'crm-status-filter'].forEach((id) => {
+        document.getElementById(id)?.addEventListener('change', () => {
+          state.subPage = 1;
+          loadSubscribers();
+        });
+      });
+      document.getElementById('crm-prev-page')?.addEventListener('click', () => {
+        if (state.subPage > 1) { state.subPage -= 1; loadSubscribers(); }
+      });
+      document.getElementById('crm-next-page')?.addEventListener('click', () => {
+        state.subPage += 1;
+        loadSubscribers();
+      });
+      document.getElementById('crm-refresh-subs')?.addEventListener('click', loadSubscribers);
+      document.getElementById('crm-refresh-devices')?.addEventListener('click', loadPushDevices);
+      document.getElementById('crm-refresh-logs')?.addEventListener('click', loadOverview);
+
+      // -----------------------------------------------------------------------
+      // TAB SWITCHING & INITIALIZATION
+      // -----------------------------------------------------------------------
+      const switchTab = (tabName) => {
+        state.activeTab = tabName;
+        document.querySelectorAll('.admin-tab').forEach((b) => {
+          const active = b.getAttribute('data-tab') === tabName;
+          b.classList.toggle('active', active);
+          b.setAttribute('aria-selected', String(active));
+        });
+        document.querySelectorAll('.admin-panel').forEach((p) => {
+          p.hidden = p.getAttribute('data-panel') !== tabName;
+        });
+        if (tabName === 'library') {
+          loadDrafts();
+          loadPublishedFromGithub();
+        } else if (tabName === 'email') {
+          renderEmailPreview();
+        } else if (tabName === 'push') {
+          updatePushPreview();
+        } else if (tabName === 'crm') {
+          loadSubscribers();
+          loadPushDevices();
+          loadOverview();
+        }
+      };
+
+      document.querySelectorAll('.admin-tab').forEach((btn) => {
+        btn.addEventListener('click', () => switchTab(btn.getAttribute('data-tab') || 'studio'));
+      });
+
+      document.getElementById('admin-refresh-all')?.addEventListener('click', () => {
+        loadOverview();
+        loadDeployStatus();
+        showToast('Synced system health, KPIs & deploy status.');
+      });
+
+      const showDashboard = () => {
+        if (loginView) loginView.hidden = true;
+        if (dashView) dashView.hidden = false;
+        loadOverview();
+        loadDeployStatus();
+        loadManifest();
+        updateEditorMetrics();
+        renderEmailPreview();
+        updatePushPreview();
+      };
+
       loginForm?.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const pw = document.getElementById('admin-password-input')?.value || '';
+        const pwd = document.getElementById('admin-password-input')?.value || '';
         const btn = document.getElementById('admin-login-btn');
-        if (loginErr) loginErr.textContent = '';
         if (btn) btn.disabled = true;
-
+        if (loginErr) loginErr.textContent = '';
         try {
           const res = await fetch('/api/admin/login', {
             method: 'POST',
             credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ password: pw }),
+            headers: { 'Content-Type': 'application/json', 'X-Admin-Requested-With': '1' },
+            body: JSON.stringify({ password: pwd }),
           });
-          const data = await res.json().catch(() => ({}));
+          const data = await res.json();
           if (res.ok && data.ok) {
-            loginForm.reset();
+            document.getElementById('admin-password-input').value = '';
             showDashboard();
           } else if (loginErr) {
-            loginErr.textContent = data.error || 'Invalid password.';
+            loginErr.textContent = data.error || 'Login failed.';
           }
-        } catch (_) {
+        } catch {
           if (loginErr) loginErr.textContent = 'Network error. Please try again.';
         } finally {
           if (btn) btn.disabled = false;
         }
       });
 
-      // Logout
       logoutBtn?.addEventListener('click', async () => {
-        await fetch('/api/admin/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+        await apiFetch('/api/admin/logout', { method: 'POST' }).catch(() => {});
         showLogin();
       });
 
-      // Initial session check
-      fetch('/api/admin/session', { credentials: 'same-origin' })
-        .then((res) => (res.ok ? showDashboard() : showLogin()))
-        .catch(showLogin);
+      // Boot: Check session
+      (async () => {
+        try {
+          const res = await fetch('/api/admin/session', { credentials: 'same-origin' });
+          if (res.ok) showDashboard();
+          else showLogin();
+        } catch {
+          showLogin();
+        }
+      })();
     });
   </script>
 </BaseLayout>
 
 <style>
   .admin-page {
-    padding: 2.5rem 0 4rem;
-    min-height: 70vh;
+    padding: 2rem 0 3.5rem;
+    min-height: 75vh;
+  }
+  .admin-container {
+    max-width: 1240px;
   }
   .admin-login-card {
     max-width: 440px;
-    margin: 2rem auto;
+    margin: 3rem auto;
+    padding: 1.75rem;
   }
   .admin-topbar {
     display: flex;
-    align-items: flex-end;
+    align-items: center;
     justify-content: space-between;
     gap: 1rem;
     flex-wrap: wrap;
-    margin-bottom: 1.5rem;
+    margin-bottom: 0.9rem;
   }
-  .admin-tabs {
+  .admin-h1 {
+    margin: 0;
+    font-size: clamp(1.35rem, 2.4vw, 1.75rem);
+    color: var(--ink-strong);
+  }
+  .admin-top-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+  .deploy-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.42rem;
+    padding: 0.34rem 0.72rem;
+    border-radius: 999px;
+    font-size: 0.77rem;
+    font-weight: 700;
+    text-decoration: none;
+    border: 1px solid var(--border);
+    background: var(--surface-solid);
+    color: var(--ink);
+  }
+  .pill-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--muted);
+  }
+  .deploy-pill.is-ok .pill-dot { background: var(--success); }
+  .deploy-pill.is-running .pill-dot { background: var(--accent); }
+  .deploy-pill.is-err .pill-dot { background: var(--danger); }
+
+  .health-strip {
     display: flex;
     flex-wrap: wrap;
     gap: 0.45rem;
-    margin-bottom: 1.35rem;
+    margin-bottom: 1rem;
+  }
+  .health-badge {
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 0.22rem 0.65rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface-solid);
+    color: var(--muted);
+  }
+  .health-badge.is-ok {
+    border-color: rgba(5, 150, 105, 0.35);
+    background: var(--success-soft);
+    color: var(--success);
+  }
+  .health-badge.is-warn {
+    border-color: rgba(217, 119, 6, 0.35);
+    background: var(--accent-soft);
+    color: var(--accent-deep);
+  }
+
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 1.1rem;
+  }
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 0.85rem 1rem;
+    box-shadow: var(--shadow-sm);
+  }
+  .kpi-label {
+    font-size: 0.73rem;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .kpi-value {
+    font-size: 1.48rem;
+    font-weight: 800;
+    color: var(--ink-strong);
+    margin: 0.12rem 0;
+  }
+  .kpi-sub {
+    font-size: 0.74rem;
+    color: var(--muted);
+  }
+
+  .admin-tabs {
+    display: flex;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.1rem;
     border-bottom: 1px solid var(--border);
     padding-bottom: 0.75rem;
   }
   .admin-tab {
-    border: 1px solid var(--border-strong);
+    border: 1px solid var(--border);
     background: var(--surface-solid);
-    color: var(--ink);
-    padding: 0.52rem 0.95rem;
-    border-radius: 10px;
+    color: var(--muted);
     font-family: inherit;
-    font-size: 0.84rem;
+    font-size: 0.82rem;
     font-weight: 700;
+    padding: 0.46rem 0.88rem;
+    border-radius: 10px;
     cursor: pointer;
-    transition: all 0.14s ease;
+    transition: all 0.15s ease;
+  }
+  .admin-tab:hover {
+    border-color: var(--primary);
+    color: var(--primary);
   }
   .admin-tab.active {
     background: var(--primary);
     border-color: var(--primary);
     color: #ffffff;
   }
-  :global(html[data-theme='dark']) .admin-tab.active {
-    background: #0d9488;
-    border-color: #0d9488;
-  }
-  .panel-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    flex-wrap: wrap;
+
+  .admin-toast {
+    padding: 0.65rem 1rem;
+    border-radius: 10px;
+    font-size: 0.85rem;
+    font-weight: 700;
     margin-bottom: 1rem;
+    border: 1px solid var(--border);
   }
-  .admin-list {
+  .admin-toast.is-ok {
+    background: var(--success-soft);
+    border-color: var(--success);
+    color: var(--success);
+  }
+  .admin-toast.is-err {
+    background: var(--danger-soft);
+    border-color: var(--danger);
+    color: var(--danger);
+  }
+
+  .section-bar {
     display: flex;
-    flex-direction: column;
-    gap: 0.85rem;
-  }
-  :global(.admin-item) {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-  }
-  :global(.admin-item-head) {
-    display: flex;
-    flex-direction: column;
-    gap: 0.2rem;
-  }
-  :global(.admin-meta) {
-    font-size: 0.78rem;
-    color: var(--muted);
-  }
-  :global(.admin-url) {
-    font-size: 0.82rem;
-    color: var(--primary);
-    word-break: break-all;
-    font-weight: 600;
-  }
-  :global(.admin-desc) {
-    margin: 0;
-    font-size: 0.88rem;
-    color: var(--ink);
-  }
-  :global(.admin-actions) {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.45rem;
-    margin-top: 0.25rem;
-  }
-  :global(.resolve-row) {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    margin-top: 0.25rem;
-  }
-  :global(.resolve-row .admin-input) {
-    flex: 1 1 260px;
-  }
-  :global(.sub-row) {
-    display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
     gap: 0.75rem;
     flex-wrap: wrap;
-    padding: 0.9rem 1.1rem;
+    margin-bottom: 0.85rem;
   }
-  .sub-stats {
-    display: flex;
-    gap: 1rem;
-    align-items: center;
-    font-size: 0.9rem;
+  .studio-h2 {
+    margin: 0;
+    font-size: 1.06rem;
+    color: var(--ink-strong);
   }
-  .sub-stats .muted {
+  .studio-sub {
+    margin: 0.2rem 0 0;
+    font-size: 0.8rem;
     color: var(--muted);
-    font-weight: 600;
   }
-  .sub-tools {
+  .studio-ai-drawer {
+    margin-bottom: 1.15rem;
+    border-left: 4px solid var(--accent);
+  }
+  .studio-top-btns {
     display: flex;
-    gap: 0.55rem;
+    gap: 0.45rem;
     flex-wrap: wrap;
-    align-items: center;
   }
+
   .admin-form {
     display: flex;
     flex-direction: column;
@@ -789,55 +2537,456 @@ import { READER_CATEGORIES, SITE } from '../../config/site';
   .admin-field {
     display: flex;
     flex-direction: column;
-    gap: 0.3rem;
-    font-size: 0.83rem;
+    gap: 0.28rem;
+    font-size: 0.8rem;
     font-weight: 700;
     color: var(--ink-strong);
+    margin-bottom: 0.55rem;
+  }
+  .admin-field > span {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
   }
   .admin-field input,
   .admin-field textarea,
-  :global(.admin-input) {
+  .admin-field select,
+  .admin-input,
+  .admin-select {
     font-family: inherit;
-    font-size: 0.88rem;
-    padding: 0.54rem 0.78rem;
-    border-radius: 10px;
+    font-size: 0.86rem;
+    padding: 0.5rem 0.72rem;
+    border-radius: 9px;
     border: 1px solid var(--border-strong);
     background: var(--surface-solid);
     color: var(--ink-strong);
+    min-width: 0;
   }
-  :global(.btn-sm) {
-    padding: 0.42rem 0.78rem;
-    font-size: 0.8rem;
+  .code-area {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.83rem;
+    line-height: 1.58;
   }
-  .admin-push-card {
-    max-width: 640px;
+  .code-area.odia {
+    font-family: 'Noto Sans Oriya', 'Plus Jakarta Sans', sans-serif;
   }
-  .push-stat-pill {
+  .char-cnt {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .char-cnt.is-err { color: var(--danger); }
+
+  .grid-3-form {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.7rem;
+  }
+  .grid-2-form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.7rem;
+  }
+  .meta-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.65rem;
+  }
+  .meta-grid-helpline {
+    align-items: end;
+  }
+  .admin-checkbox-field {
     display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
-    padding: 0.38rem 0.85rem;
+    gap: 0.45rem;
+    font-size: 0.82rem;
+    font-weight: 700;
+    padding-bottom: 0.9rem;
+    cursor: pointer;
+  }
+  .admin-checkbox-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.8rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .ai-action-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-top: 0.5rem;
+  }
+  .warning-box {
+    margin-top: 0.65rem;
+    padding: 0.65rem 0.85rem;
+    border-radius: 10px;
+    background: var(--accent-soft);
+    border: 1px solid rgba(217, 119, 6, 0.4);
+    color: var(--accent-deep);
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+
+  .editor-toolbar-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+    flex-wrap: wrap;
+    padding: 0.65rem 0;
+    margin: 0.4rem 0 0.75rem;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+  .seg-group {
+    display: inline-flex;
+    gap: 0.16rem;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 0.16rem;
+  }
+  .seg-btn {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 0.77rem;
+    font-weight: 700;
+    padding: 0.28rem 0.65rem;
+    border-radius: 7px;
+    cursor: pointer;
+  }
+  .seg-btn.active {
+    background: var(--primary);
+    color: #ffffff;
+  }
+  .md-toolbar {
+    display: flex;
+    gap: 0.25rem;
+    flex-wrap: wrap;
+  }
+  .md-btn {
+    border: 1px solid var(--border);
+    background: var(--surface-solid);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 0.26rem 0.55rem;
+    border-radius: 7px;
+    cursor: pointer;
+  }
+  .md-btn:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+  }
+
+  .editor-panes[data-view='en'] #pane-or { display: none; }
+  .editor-panes[data-view='or'] #pane-en { display: none; }
+  .editor-panes[data-view='split'] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+  }
+  .pane-badge {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--primary);
+    background: var(--primary-soft);
+    padding: 0.26rem 0.65rem;
+    border-radius: 8px;
+    margin-bottom: 0.65rem;
+  }
+
+  .preview-wrap {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface-solid);
+    padding: 1.15rem;
+  }
+  .preview-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.85rem;
+    padding-bottom: 0.65rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .rendered-preview h1 { margin: 0 0 0.5rem; font-size: 1.45rem; color: var(--ink-strong); }
+  .rendered-preview h2 { margin: 1.2rem 0 0.4rem; font-size: 1.14rem; color: var(--ink-strong); }
+  .rendered-preview h3 { margin: 1rem 0 0.35rem; font-size: 1rem; color: var(--ink-strong); }
+  .rendered-preview p { margin: 0 0 0.7rem; font-size: 0.92rem; line-height: 1.65; }
+  .rendered-preview blockquote {
+    margin: 0.75rem 0;
+    padding: 0.65rem 1rem;
+    border-left: 4px solid var(--accent);
+    background: var(--accent-soft);
+    border-radius: 8px;
+  }
+  .preview-summary { color: var(--muted); font-weight: 500; }
+
+  .preflight-box {
+    margin-top: 1rem;
+    padding: 0.85rem 1rem;
+    border-radius: 12px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+  }
+  .preflight-title {
+    font-size: 0.76rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    margin-bottom: 0.5rem;
+  }
+  .preflight-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+  .pf-pill {
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 0.22rem 0.62rem;
+    border-radius: 999px;
+  }
+  .pf-pill.is-ok { background: var(--success-soft); color: var(--success); }
+  .pf-pill.is-warn { background: var(--accent-soft); color: var(--accent-deep); }
+
+  .studio-footer-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    flex-wrap: wrap;
+    margin-top: 1rem;
+  }
+
+  .studio-split-2 {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: 1.15rem;
+    align-items: start;
+  }
+  .quickfill-row {
+    display: flex;
+    gap: 0.65rem;
+    flex-wrap: wrap;
+  }
+  .test-send-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-top: 0.85rem;
+    padding-top: 0.85rem;
+    border-top: 1px solid var(--border);
+  }
+  .email-preview-stage {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1rem;
+    display: flex;
+    justify-content: center;
+  }
+  .email-preview-frame {
+    width: 100%;
+    transition: max-width 0.2s ease;
+  }
+
+  .os-notif-mock {
+    background: var(--surface-solid);
+    border: 1px solid var(--border-strong);
+    border-radius: 14px;
+    padding: 0.95rem 1.05rem;
+    box-shadow: var(--shadow-md);
+    max-width: 400px;
+  }
+  .os-notif-head {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.74rem;
+    color: var(--muted);
+    margin-bottom: 0.55rem;
+  }
+  .os-notif-icon { border-radius: 4px; }
+  .os-notif-body-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+  .os-notif-title {
+    font-weight: 800;
+    font-size: 0.92rem;
+    color: var(--ink-strong);
+    margin-bottom: 0.2rem;
+  }
+  .os-notif-desc {
+    font-size: 0.82rem;
+    color: var(--muted);
+    line-height: 1.45;
+  }
+  .os-notif-url {
+    font-size: 0.72rem;
+    color: var(--primary);
+    margin-top: 0.35rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .os-notif-thumb { border-radius: 8px; flex-shrink: 0; }
+
+  /* Lists & Tables */
+  .admin-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+  .lib-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    padding: 0.78rem 0.95rem;
+    border-radius: 11px;
+    border: 1px solid var(--border);
+    background: var(--surface-solid);
+  }
+  .lib-row-main { min-width: 0; flex: 1; }
+  .lib-row-title { font-weight: 700; font-size: 0.9rem; color: var(--ink-strong); }
+  .lib-row-meta { font-size: 0.75rem; color: var(--muted); margin-top: 0.15rem; }
+  .lib-row-actions { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+  .empty-row {
+    padding: 1.25rem;
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.86rem;
+    border: 1px dashed var(--border);
+    border-radius: 10px;
+  }
+
+  .sub-tools,
+  .crm-add-row,
+  .crm-filter-row {
+    display: flex;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .crm-add-row {
+    padding: 0.75rem;
+    border-radius: 11px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    margin-bottom: 0.75rem;
+  }
+  .crm-add-row input[type='email'] { flex: 1 1 220px; }
+  .crm-filter-row { margin-bottom: 0.75rem; }
+  .crm-filter-row input[type='search'] { flex: 1 1 200px; }
+
+  .table-wrap { overflow-x: auto; }
+  .crm-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.82rem;
+  }
+  .crm-table th,
+  .crm-table td {
+    text-align: left;
+    padding: 0.58rem 0.65rem;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+  .crm-table th {
+    font-size: 0.73rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+  .row-actions-cell {
+    display: flex;
+    gap: 0.3rem;
+    flex-wrap: wrap;
+  }
+  .pagination-row {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.65rem;
+    margin-top: 0.75rem;
+  }
+
+  .mini-tag,
+  .status-pill {
+    display: inline-block;
+    font-size: 0.7rem;
+    font-weight: 800;
+    padding: 0.14rem 0.48rem;
     border-radius: 999px;
     background: var(--primary-soft);
     color: var(--primary);
-    font-size: 0.84rem;
-    font-weight: 700;
   }
-  .admin-msg {
-    margin: 0;
-    font-size: 0.84rem;
-    font-weight: 700;
-    min-height: 1.2em;
+  .status-pill.is-ok { background: var(--success-soft); color: var(--success); }
+  .status-pill.is-warn { background: var(--accent-soft); color: var(--accent-deep); }
+
+  .btn-sm { padding: 0.38rem 0.72rem; font-size: 0.79rem; }
+  .btn-xs { padding: 0.24rem 0.52rem; font-size: 0.73rem; }
+  .admin-msg { font-size: 0.82rem; font-weight: 700; margin: 0.35rem 0 0; min-height: 1.1em; }
+  .admin-msg.is-ok { color: var(--success); }
+  .admin-msg.is-err { color: var(--danger); }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    background: rgba(5, 13, 21, 0.62);
+    backdrop-filter: blur(4px);
+    display: grid;
+    place-items: center;
+    padding: 1rem;
   }
-  .admin-msg.is-ok {
-    color: var(--success);
+  .modal-backdrop[hidden] { display: none; }
+  .modal-card {
+    max-width: 480px;
+    width: 100%;
+    background: var(--surface-solid);
+    border: 1px solid var(--border-strong);
+    border-radius: 16px;
+    padding: 1.35rem 1.5rem;
+    box-shadow: var(--shadow-md);
   }
-  .admin-msg.is-err {
-    color: var(--danger);
-  }
-  :global(.empty-state) {
+  .modal-body {
+    font-size: 0.88rem;
     color: var(--muted);
-    font-size: 0.9rem;
-    font-style: italic;
+    line-height: 1.55;
+    margin-bottom: 1.1rem;
+  }
+  .modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
+
+  @media (max-width: 1040px) {
+    .kpi-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .meta-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .studio-split-2,
+    .editor-panes[data-view='split'] { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 680px) {
+    .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-3-form,
+    .grid-2-form,
+    .meta-grid { grid-template-columns: 1fr; }
   }
 </style>

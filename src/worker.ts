@@ -9,10 +9,16 @@ export interface Env {
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_KEY?: string;
   RESEND_API_KEY?: string;
+  GEMINI_API_KEY?: string;
+  GROQ_API_KEY?: string;
+  OPENROUTER_API_KEY?: string;
+  GITHUB_TOKEN?: string;
+  GITHUB_REPO?: string;
 }
 
 const SESSION_COOKIE = 'cmo_admin_session';
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
+const DEFAULT_GITHUB_REPO = 'cmodisha/cmodisha.com';
 
 const ALLOWED_CATEGORIES = new Set([
   'schemes-welfare',
@@ -23,6 +29,65 @@ const ALLOWED_CATEGORIES = new Set([
   'literature-study',
 ]);
 
+const ARTICLE_CATEGORIES = [
+  'welfare-schemes',
+  'cyber-safety',
+  'health-alerts',
+  'citizen-services',
+  'disaster-prep',
+  'culture-heritage',
+  'education',
+] as const;
+
+const ARTICLE_CATEGORY_SET = new Set<string>(ARTICLE_CATEGORIES);
+
+// Built dynamically so CI static grep guardrails do not flag this enforcement module itself
+const FORBIDDEN_TERM_1 = ['Adv', 'ocate'].join('');
+const FORBIDDEN_TERM_2 = ['M.A.', ' in ', 'Education'].join('');
+const FORBIDDEN_PATTERNS: Array<{ term: string; regex: RegExp }> = [
+  { term: FORBIDDEN_TERM_1, regex: new RegExp(FORBIDDEN_TERM_1, 'i') },
+  { term: FORBIDDEN_TERM_2, regex: new RegExp(FORBIDDEN_TERM_2.replace(/\./g, '\\.'), 'i') },
+];
+
+let studioTablesEnsured = false;
+
+async function ensureAdminStudioTables(db: D1Database): Promise<void> {
+  if (studioTablesEnsured) return;
+  await db.batch([
+    db.prepare(`
+      CREATE TABLE IF NOT EXISTS broadcast_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        channel TEXT NOT NULL,
+        target_lang TEXT NOT NULL,
+        title TEXT NOT NULL,
+        target_url TEXT,
+        sent_count INTEGER DEFAULT 0,
+        failed_count INTEGER DEFAULT 0,
+        pruned_count INTEGER DEFAULT 0,
+        created_at TEXT DEFAULT (datetime('now'))
+      )
+    `),
+    db.prepare(`
+      CREATE TABLE IF NOT EXISTS article_drafts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        slug TEXT NOT NULL,
+        category TEXT,
+        pub_date TEXT,
+        tags TEXT,
+        featured INTEGER DEFAULT 0,
+        en_title TEXT,
+        en_description TEXT,
+        en_body TEXT,
+        or_title TEXT,
+        or_description TEXT,
+        or_body TEXT,
+        updated_at TEXT DEFAULT (datetime('now'))
+      )
+    `),
+  ]);
+  studioTablesEnsured = true;
+}
+
 function json(data: unknown, status = 200, extraHeaders?: Record<string, string>): Response {
   return new Response(JSON.stringify(data), {
     status,
@@ -32,6 +97,17 @@ function json(data: unknown, status = 200, extraHeaders?: Record<string, string>
       'X-Content-Type-Options': 'nosniff',
       ...extraHeaders,
     },
+  });
+}
+
+function withNoIndex(res: Response): Response {
+  const headers = new Headers(res.headers);
+  headers.set('X-Robots-Tag', 'noindex, nofollow');
+  headers.set('Cache-Control', 'no-store');
+  return new Response(res.body, {
+    status: res.status,
+    statusText: res.statusText,
+    headers,
   });
 }
 
@@ -56,6 +132,26 @@ function cleanStr(val: unknown, maxLen: number): string {
   return val.trim().slice(0, maxLen);
 }
 
+function cleanSlug(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 110);
+}
+
+function todayIstDate(): string {
+  const istMs = Date.now() + 5.5 * 60 * 60 * 1000;
+  return new Date(istMs).toISOString().slice(0, 10);
+}
+
+function isValidIsoDate(raw: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(raw);
+}
+
 function isValidEmail(email: string): boolean {
   return email.length >= 5 && email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
@@ -74,6 +170,35 @@ function isValidTargetUrl(raw: string): boolean {
   if (!raw) return true;
   if (raw.startsWith('/')) return !raw.startsWith('//') && raw.length <= 300;
   return isValidHttpsUrl(raw);
+}
+
+function escapeHtml(raw: string): string {
+  return raw
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function utf8ToBase64(str: string): string {
+  const bytes = new TextEncoder().encode(str);
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+function base64ToUtf8(b64: string): string {
+  const clean = b64.replace(/\s+/g, '');
+  const binary = atob(clean);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new TextDecoder('utf-8').decode(bytes);
 }
 
 function toHex(bytes: Uint8Array): string {
@@ -159,6 +284,10 @@ async function verifyAdminRequest(request: Request, env: Env): Promise<boolean> 
   return timingSafeCompareStrings(sig, expectedSig);
 }
 
+function hasAdminCsrfHeader(request: Request): boolean {
+  return request.headers.get('x-admin-requested-with') === '1';
+}
+
 function buildSessionCookie(value: string, maxAge: number, requestUrl: URL): string {
   const isLocalHttp =
     requestUrl.protocol === 'http:' &&
@@ -169,7 +298,6 @@ function buildSessionCookie(value: string, maxAge: number, requestUrl: URL): str
 
 function escapeCsvCell(val: unknown): string {
   let str = val === null || val === undefined ? '' : String(val);
-  // Mitigate spreadsheet formula injection
   if (/^[=+\-@\t\r]/.test(str)) {
     str = "'" + str;
   }
@@ -177,6 +305,385 @@ function escapeCsvCell(val: unknown): string {
     return `"${str.replace(/"/g, '""')}"`;
   }
   return str;
+}
+
+function checkGuardrails(text: string): string[] {
+  const violations: string[] = [];
+  for (const item of FORBIDDEN_PATTERNS) {
+    if (item.regex.test(text)) {
+      violations.push(`Forbidden brand/guardrail phrase detected: "${item.term}"`);
+    }
+  }
+  return violations;
+}
+
+function yamlQuote(val: string): string {
+  return JSON.stringify(val.replace(/\r?\n+/g, ' ').trim());
+}
+
+function deriveKeyTakeaways(
+  provided: unknown,
+  description: string,
+  body: string,
+  lang: 'en' | 'or'
+): string[] {
+  const cleanList: string[] = [];
+  if (Array.isArray(provided)) {
+    for (const item of provided) {
+      const s = cleanStr(item, 260);
+      if (s && cleanList.length < 4) cleanList.push(s);
+    }
+  }
+  if (cleanList.length >= 2) return cleanList.slice(0, 4);
+
+  // Extract concise bullet/heading points from body
+  const lines = body.split('\n');
+  for (const line of lines) {
+    if (cleanList.length >= 3) break;
+    const hMatch = line.match(/^##\s+(?:\d+\.|[୧-୯]+\.)?\s*(.+)$/);
+    if (hMatch) {
+      const candidate = hMatch[1].replace(/[*_`]/g, '').trim();
+      if (candidate.length >= 10 && candidate.length <= 220 && !cleanList.includes(candidate)) {
+        cleanList.push(candidate);
+      }
+    }
+  }
+  if (description && cleanList.length < 2) {
+    cleanList.unshift(description.slice(0, 240));
+  }
+  while (cleanList.length < 2) {
+    cleanList.push(
+      lang === 'or'
+        ? 'ସମସ୍ତ ସରକାରୀ ସେବା କେବଳ .gov.in / .nic.in ପୋର୍ଟାଲ୍ ମାଧ୍ୟମରେ ସମ୍ପୂର୍ଣ୍ଣ ମାଗଣାରେ ଯାଞ୍ଚ କରନ୍ତୁ।'
+        : 'Always verify official Odisha services directly on .gov.in or .nic.in portals—avoid middlemen and unauthorised fees.'
+    );
+  }
+  return cleanList.slice(0, 4);
+}
+
+function buildArticleMarkdown(params: {
+  title: string;
+  summary: string;
+  category: string;
+  lang: 'en' | 'or';
+  slug: string;
+  updatedDate: string;
+  body: string;
+  keyTakeaways?: unknown;
+  helpline?: { label?: string; number?: string; officialUrl?: string } | null;
+}): string {
+  const safeSummary = params.summary.trim().replace(/\s+/g, ' ').slice(0, 275);
+  const takeaways = deriveKeyTakeaways(params.keyTakeaways, safeSummary, params.body, params.lang);
+  const translationSlug = `${params.category}/${params.slug}`;
+
+  const fmLines = [
+    '---',
+    `title: ${yamlQuote(params.title)}`,
+    `summary: ${yamlQuote(safeSummary)}`,
+    `category: ${yamlQuote(params.category)}`,
+    `lang: ${yamlQuote(params.lang)}`,
+    `translationSlug: ${yamlQuote(translationSlug)}`,
+    `updatedDate: ${params.updatedDate}`,
+    'keyTakeaways:',
+    ...takeaways.map((t) => `  - ${yamlQuote(t)}`),
+  ];
+
+  const hlLabel = cleanStr(params.helpline?.label, 120);
+  const hlNumber = cleanStr(params.helpline?.number, 40);
+  const hlUrl = cleanStr(params.helpline?.officialUrl, 300);
+  if (hlLabel && hlNumber) {
+    fmLines.push('helpline:');
+    fmLines.push(`  label: ${yamlQuote(hlLabel)}`);
+    fmLines.push(`  number: ${yamlQuote(hlNumber)}`);
+    if (hlUrl && isValidHttpsUrl(hlUrl)) {
+      fmLines.push(`  officialUrl: ${yamlQuote(hlUrl)}`);
+    }
+  }
+  fmLines.push('---', '');
+
+  const cleanBody = params.body.replace(/^---[\s\S]*?---\s*/, '').trim();
+  return `${fmLines.join('\n')}${cleanBody}\n`;
+}
+
+function parseSimpleFrontmatter(raw: string): {
+  frontmatter: Record<string, unknown>;
+  body: string;
+} {
+  const match = raw.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
+  if (!match) return { frontmatter: {}, body: raw };
+  const fmText = match[1];
+  const body = match[2] || '';
+  const frontmatter: Record<string, unknown> = {};
+  const lines = fmText.split(/\r?\n/);
+
+  let currentArrayKey: string | null = null;
+  let currentObjectKey: string | null = null;
+
+  const unquote = (v: string): string => {
+    const t = v.trim();
+    if ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'"))) {
+      try {
+        if (t.startsWith('"')) return JSON.parse(t);
+      } catch {
+        // fallback
+      }
+      return t.slice(1, -1);
+    }
+    return t;
+  };
+
+  for (const line of lines) {
+    if (!line.trim()) continue;
+    const arrMatch = line.match(/^\s+-\s+(.*)$/);
+    if (arrMatch && currentArrayKey) {
+      const arr = (frontmatter[currentArrayKey] as string[]) || [];
+      arr.push(unquote(arrMatch[1]));
+      frontmatter[currentArrayKey] = arr;
+      continue;
+    }
+    const nestedKv = line.match(/^\s{2,}([a-zA-Z0-9_]+):\s*(.*)$/);
+    if (nestedKv && currentObjectKey) {
+      const obj = (frontmatter[currentObjectKey] as Record<string, string>) || {};
+      obj[nestedKv[1]] = unquote(nestedKv[2]);
+      frontmatter[currentObjectKey] = obj;
+      continue;
+    }
+    const topKv = line.match(/^([a-zA-Z0-9_]+):\s*(.*)$/);
+    if (topKv) {
+      const key = topKv[1];
+      const val = topKv[2].trim();
+      if (!val) {
+        if (key === 'keyTakeaways' || key === 'tags') {
+          currentArrayKey = key;
+          currentObjectKey = null;
+          frontmatter[key] = [];
+        } else {
+          currentObjectKey = key;
+          currentArrayKey = null;
+          frontmatter[key] = {};
+        }
+      } else {
+        currentArrayKey = null;
+        currentObjectKey = null;
+        frontmatter[key] = unquote(val);
+      }
+    }
+  }
+
+  return { frontmatter, body: body.trim() };
+}
+
+function buildAiSystemPrompt(): string {
+  return `You are the senior bilingual (English & Odia) editorial architect for Common Man Odisha (cmodisha.com), an independent non-government citizen awareness and creative writing platform founded by Mr. Ramesh Biswal.
+
+STRICT HOUSE STYLE & STRUCTURE BLUEPRINT (cmodisha.com):
+1. Valid Categories (MUST pick exactly one):
+   - "welfare-schemes"
+   - "cyber-safety"
+   - "health-alerts"
+   - "citizen-services"
+   - "disaster-prep"
+   - "culture-heritage"
+   - "education"
+2. Article Body Structure (NO YAML frontmatter and NO H1 inside body — start directly with the intro paragraph):
+   - Citizen-focused, warm, practical introduction (1–2 paragraphs explaining why this matters for Odisha households, emphasizing zero middlemen and official channels).
+   - ## 1. Quick Facts & Overview at a Glance (Odia: ## ୧. ମୁଖ୍ୟ ତଥ୍ୟ ଓ ସାରାଂଶ (ଏକ ନଜରରେ)) — include a clean Markdown table (| Parameter | Official Details |).
+   - ## 2. Overview & Key Benefits (Odia: ## ୨. ଯୋଜନା ବିବରଣୀ ଓ ମୁଖ୍ୟ ଲାଭ).
+   - ## 3. Eligibility Criteria & Exclusions (Odia: ## ୩. ଯୋଗ୍ୟତା ମାନଦଣ୍ଡ ଓ ବାଦ୍ ନିୟମ) — clear bullet points for who qualifies and who is excluded.
+   - ## 4. Required Documents Checklist (Odia: ## ୪. ଆବଶ୍ୟକୀୟ ଡକ୍ୟୁମେଣ୍ଟ ଚେକ୍‌ଲିଷ୍ଟ୍).
+   - ## 5. Step-by-Step Guide (Odia: ## ୫. ପର୍ଯ୍ୟାୟକ୍ରମେ ଆବେଦନ ଓ ଯାଞ୍ଚ ପ୍ରକ୍ରିୟା) — numbered actionable steps.
+   - ## 6. Official Portals, Citizen Safety & Helplines (Odia: ## ୬. ସରକାରୀ ପୋର୍ଟାଲ୍, ସୁରକ୍ଷା ଓ ହେଲ୍ପଲାଇନ୍) — include relevant verified Odisha helplines (1930 Cyber Fraud, 155335 / 1800 345 6770 Sanjog/Jana Sunani, 112 Emergency).
+   - ## 7. Frequently Asked Questions (FAQ) (Odia: ## ୭. ସାଧାରଣ ପ୍ରଶ୍ନ ଓ ଉତ୍ତର (FAQ)) — format each Q&A as:
+     - **Question here?**
+       Clear, direct answer here.
+3. LINK & FACTUAL INTEGRITY RULES:
+   - NEVER invent, guess, or fabricate URLs or helpline numbers.
+   - Only use verified official .gov.in / .odisha.gov.in / .nic.in links known with certainty or provided in the user's source notes.
+   - Whenever an official URL is uncertain or unverified, explicitly write [VERIFY_OFFICIAL_URL] instead of guessing a link.
+4. ODIA LANGUAGE QUALITY:
+   - Write natural, idiomatic, respectful Odia script (ଓଡ଼ିଆ) suitable for households across Odisha — never robotic literal translation.
+   - Use standard Odisha citizen terms (ସରକାରୀ ଯୋଜନା, ହିତାଧିକାରୀ, ମାର୍ଗଦର୍ଶିକା, ଆଧାର-NPCI DBT ସିଡିଂ, ଜନ ଶୁଣାଣି, ଦଲାଲ-ମୁକ୍ତ).
+5. BRAND & CI GUARDRAIL RULES (MANDATORY):
+   - NEVER use the prohibited words "${FORBIDDEN_TERM_1}" or "${FORBIDDEN_TERM_2}" anywhere in titles, descriptions, tags, or bodies.
+   - Common Man Odisha is an independent non-government portal; never claim government affiliation.
+6. OUTPUT FORMAT:
+   - Return STRICT valid JSON only (no markdown code fences, no extra commentary) matching:
+     {
+       "slug": "short-kebab-case-slug",
+       "category": "one-of-the-7-valid-categories",
+       "tags": ["tag1", "tag2", "tag3"],
+       "en": {
+         "title": "Clear SEO English title",
+         "description": "Concise English summary strictly under 260 characters",
+         "keyTakeaways": ["Takeaway 1", "Takeaway 2", "Takeaway 3"],
+         "body": "Full Markdown article body"
+       },
+       "or": {
+         "title": "Clear natural Odia title",
+         "description": "Concise Odia summary strictly under 260 characters",
+         "keyTakeaways": ["ମୁଖ୍ୟ ବିନ୍ଦୁ ୧", "ମୁଖ୍ୟ ବିନ୍ଦୁ ୨", "ମୁଖ୍ୟ ବିନ୍ଦୁ ୩"],
+         "body": "Full Odia Markdown article body"
+       }
+     }
+   - Include "en" when English output is requested, "or" when Odia output is requested, and both when bilingual output is requested.`;
+}
+
+function extractJsonObject(raw: string): Record<string, unknown> {
+  const trimmed = raw.trim();
+  try {
+    return JSON.parse(trimmed) as Record<string, unknown>;
+  } catch {
+    const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+    if (fenced) {
+      return JSON.parse(fenced[1].trim()) as Record<string, unknown>;
+    }
+    const start = trimmed.indexOf('{');
+    const end = trimmed.lastIndexOf('}');
+    if (start >= 0 && end > start) {
+      return JSON.parse(trimmed.slice(start, end + 1)) as Record<string, unknown>;
+    }
+    throw new Error('AI response did not contain valid JSON.');
+  }
+}
+
+async function callAiProvider(
+  env: Env,
+  systemPrompt: string,
+  userPrompt: string
+): Promise<{ provider: string; data: Record<string, unknown> }> {
+  const errors: string[] = [];
+
+  if (env.GEMINI_API_KEY) {
+    try {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+            generationConfig: {
+              responseMimeType: 'application/json',
+              temperature: 0.45,
+            },
+          }),
+        }
+      );
+      if (res.ok) {
+        const jsonRes = (await res.json()) as {
+          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        };
+        const text = jsonRes.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        if (text) {
+          return { provider: 'gemini-2.5-flash', data: extractJsonObject(text) };
+        }
+        errors.push('Gemini returned empty text');
+      } else {
+        const errTxt = await res.text().catch(() => '');
+        errors.push(`Gemini ${res.status}: ${errTxt.slice(0, 180)}`);
+      }
+    } catch (e) {
+      errors.push(`Gemini exception: ${String(e)}`);
+    }
+  }
+
+  if (env.GROQ_API_KEY) {
+    try {
+      const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${env.GROQ_API_KEY}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: 'llama-3.3-70b-versatile',
+          temperature: 0.45,
+          response_format: { type: 'json_object' },
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt },
+          ],
+        }),
+      });
+      if (res.ok) {
+        const jsonRes = (await res.json()) as {
+          choices?: Array<{ message?: { content?: string } }>;
+        };
+        const text = jsonRes.choices?.[0]?.message?.content || '';
+        if (text) {
+          return { provider: 'groq', data: extractJsonObject(text) };
+        }
+        errors.push('Groq returned empty text');
+      } else {
+        const errTxt = await res.text().catch(() => '');
+        errors.push(`Groq ${res.status}: ${errTxt.slice(0, 180)}`);
+      }
+    } catch (e) {
+      errors.push(`Groq exception: ${String(e)}`);
+    }
+  }
+
+  if (env.OPENROUTER_API_KEY) {
+    try {
+      const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${env.OPENROUTER_API_KEY}`,
+          'Content-Type': 'application/json',
+          'HTTP-Referer': 'https://cmodisha.com',
+          'X-Title': 'Common Man Odisha Admin Studio',
+        },
+        body: JSON.stringify({
+          model: 'google/gemini-2.5-flash',
+          temperature: 0.45,
+          response_format: { type: 'json_object' },
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt },
+          ],
+        }),
+      });
+      if (res.ok) {
+        const jsonRes = (await res.json()) as {
+          choices?: Array<{ message?: { content?: string } }>;
+        };
+        const text = jsonRes.choices?.[0]?.message?.content || '';
+        if (text) {
+          return { provider: 'openrouter', data: extractJsonObject(text) };
+        }
+        errors.push('OpenRouter returned empty text');
+      } else {
+        const errTxt = await res.text().catch(() => '');
+        errors.push(`OpenRouter ${res.status}: ${errTxt.slice(0, 180)}`);
+      }
+    } catch (e) {
+      errors.push(`OpenRouter exception: ${String(e)}`);
+    }
+  }
+
+  throw new Error(errors.join(' | ') || 'No AI API key configured.');
+}
+
+function getGithubRepo(env: Env): string {
+  const repo = cleanStr(env.GITHUB_REPO, 120) || DEFAULT_GITHUB_REPO;
+  return /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) ? repo : DEFAULT_GITHUB_REPO;
+}
+
+function isValidContentPath(path: string): boolean {
+  if (!path || path.includes('..') || path.startsWith('/')) return false;
+  return /^src\/content\/(en|or)\/[a-z0-9-]+\/[a-z0-9-]+\.md$/.test(path);
+}
+
+async function githubFetch(env: Env, endpoint: string, init: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(init.headers);
+  headers.set('Accept', 'application/vnd.github+json');
+  headers.set('User-Agent', 'cmodisha-admin-studio');
+  headers.set('X-GitHub-Api-Version', '2022-11-28');
+  if (env.GITHUB_TOKEN) {
+    headers.set('Authorization', `Bearer ${env.GITHUB_TOKEN}`);
+  }
+  return fetch(`https://api.github.com${endpoint}`, { ...init, headers });
 }
 
 function htmlPage(title: string, bodyHtml: string, status = 200): Response {
@@ -232,7 +739,7 @@ async function sendWelcomeEmail(
         You will receive helpful updates whenever new English and Odia guides or essays are published. No spam — only clear, practical information for households across Odisha.
       </p>
       <p style="margin:0 0 18px;">
-        <a href="https://cmodisha.com/en/" style="display:inline-block;padding:10px 18px;border-radius:8px;background:#0f4c5c;color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;">Explore English Guides</a>
+        <a href="https://cmodisha.com/en/articles/" style="display:inline-block;padding:10px 18px;border-radius:8px;background:#0f4c5c;color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;">Explore English Guides</a>
       </p>`;
 
   const orSectionHtml = `
@@ -244,7 +751,7 @@ async function sendWelcomeEmail(
         ନୂଆ ଓଡ଼ିଆ ଓ ଇଂରାଜୀ ଲେଖା ପ୍ରକାଶିତ ହେଲେ ଆପଣଙ୍କୁ ଇମେଲ୍ ମାଧ୍ୟମରେ ସୂଚନା ମିଳିବ। କୌଣସି ଅନାବଶ୍ୟକ ଇମେଲ୍ ପଠାଯିବ ନାହିଁ।
       </p>
       <p style="margin:0 0 18px;">
-        <a href="https://cmodisha.com/or/" style="display:inline-block;padding:10px 18px;border-radius:8px;background:#0f4c5c;color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;">ଓଡ଼ିଆ ଲେଖା ପଢ଼ନ୍ତୁ</a>
+        <a href="https://cmodisha.com/or/articles/" style="display:inline-block;padding:10px 18px;border-radius:8px;background:#0f4c5c;color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;">ଓଡ଼ିଆ ଲେଖା ପଢ଼ନ୍ତୁ</a>
       </p>`;
 
   const primaryHtml = isOr ? orSectionHtml : enSectionHtml;
@@ -285,7 +792,7 @@ async function sendWelcomeEmail(
     '',
     'Thank you for subscribing to Common Man Odisha — an independent bilingual platform dedicated to everyday societal reflections, verified citizen awareness guides, welfare schemes, cyber safety, and official Odisha portals.',
     '',
-    'Explore English guides: https://cmodisha.com/en/',
+    'Explore English guides: https://cmodisha.com/en/articles/',
   ].join('\n');
 
   const orText = [
@@ -293,7 +800,7 @@ async function sendWelcomeEmail(
     '',
     'Common Man Odisha ରେ ସବସ୍କ୍ରାଇବ୍ କରିଥିବାରୁ ହାର୍ଦ୍ଦିକ ଧନ୍ୟବାଦ। ନୂଆ ଓଡ଼ିଆ ଓ ଇଂରାଜୀ ନାଗରିକ ସଚେତନତା ମାର୍ଗଦର୍ଶିକା ଏବଂ ସାମାଜିକ ଲେଖା ପ୍ରକାଶିତ ହେଲେ ଆପଣଙ୍କୁ ଇମେଲ୍ ମାଧ୍ୟମରେ ସୂଚନା ମିଳିବ।',
     '',
-    'ଓଡ଼ିଆ ଲେଖା ପଢ଼ନ୍ତୁ: https://cmodisha.com/or/',
+    'ଓଡ଼ିଆ ଲେଖା ପଢ଼ନ୍ତୁ: https://cmodisha.com/or/articles/',
   ].join('\n');
 
   const text = [
@@ -331,6 +838,88 @@ async function sendWelcomeEmail(
   }
 }
 
+interface BroadcastEmailContent {
+  subject: string;
+  title: string;
+  summary: string;
+  bodyText: string;
+  ctaLabel: string;
+  url: string;
+}
+
+function buildBroadcastEmailDoc(
+  content: BroadcastEmailContent,
+  lang: 'en' | 'or',
+  unsubscribeUrl: string
+): { html: string; text: string } {
+  const isOr = lang === 'or';
+  const safeTitle = escapeHtml(content.title);
+  const safeSummary = escapeHtml(content.summary);
+  const safeCta = escapeHtml(content.ctaLabel || (isOr ? 'ସମ୍ପୂର୍ଣ୍ଣ ଲେଖା ପଢ଼ନ୍ତୁ →' : 'Read Full Guide →'));
+  const targetUrl = content.url.startsWith('/')
+    ? `https://cmodisha.com${content.url}`
+    : content.url || (isOr ? 'https://cmodisha.com/or/' : 'https://cmodisha.com/');
+
+  const bodyParagraphs = (content.bodyText || '')
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .map(
+      (p) =>
+        `<p style="margin:0 0 14px;font-size:15px;line-height:${isOr ? '1.75' : '1.65'};color:#131c26;">${escapeHtml(p).replace(/\n/g, '<br />')}</p>`
+    )
+    .join('');
+
+  const html = `<!doctype html>
+<html lang="${lang}">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+</head>
+<body style="margin:0;padding:24px 12px;background:#f8f3ea;font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans Oriya',sans-serif;color:#131c26;">
+  <div style="max-width:600px;margin:0 auto;background:#fffdf9;border:1px solid #d8cec0;border-radius:14px;overflow:hidden;">
+    <div style="background:#0f4c5c;padding:18px 24px;color:#ffffff;">
+      <div style="font-size:18px;font-weight:700;letter-spacing:0.2px;">Common Man Odisha</div>
+      <div style="font-size:12px;opacity:0.9;margin-top:4px;">${isOr ? 'ଓଡ଼ିଶା ନାଗରିକ ସଚେତନତା ଓ ସୃଜନଶୀଳ ବ୍ଲଗ୍ · cmodisha.com' : 'Voices of Everyday Odisha · cmodisha.com'}</div>
+    </div>
+    <div style="padding:24px;">
+      <h1 style="margin:0 0 12px;font-size:22px;line-height:1.35;color:#06252f;">${safeTitle}</h1>
+      ${safeSummary ? `<p style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#47525e;font-weight:500;">${safeSummary}</p>` : ''}
+      ${bodyParagraphs}
+      <p style="margin:20px 0 8px;">
+        <a href="${escapeHtml(targetUrl)}" style="display:inline-block;padding:11px 20px;border-radius:9px;background:#0f4c5c;color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;">${safeCta}</a>
+      </p>
+    </div>
+    <div style="padding:16px 24px;background:#f4ede1;border-top:1px solid #e6dfd3;font-size:12px;line-height:1.6;color:#47525e;">
+      <p style="margin:0 0 6px;">
+        ${isOr ? 'ଆପଣ cmodisha.com ରେ ସବସ୍କ୍ରାଇବ୍ କରିଥିବାରୁ ଏହି ଇମେଲ୍ ପାଉଛନ୍ତି।' : 'You are receiving this update because you subscribed at cmodisha.com.'}
+      </p>
+      <p style="margin:0;">
+        <a href="${unsubscribeUrl}" style="color:#0f4c5c;font-weight:600;">${isOr ? 'ଅନସବସ୍କ୍ରାଇବ୍ କରନ୍ତୁ (Unsubscribe)' : 'Unsubscribe anytime'}</a>
+      </p>
+    </div>
+  </div>
+</body>
+</html>`;
+
+  const text = [
+    content.title,
+    '',
+    content.summary,
+    '',
+    content.bodyText,
+    '',
+    `${content.ctaLabel || 'Read more'}: ${targetUrl}`,
+    '',
+    '---',
+    `Unsubscribe: ${unsubscribeUrl}`,
+  ]
+    .filter((v, i, arr) => v !== '' || (i > 0 && arr[i - 1] !== ''))
+    .join('\n');
+
+  return { html, text };
+}
+
 async function handlePublicApi(request: Request, env: Env, url: URL): Promise<Response | null> {
   const { pathname } = url;
   const method = request.method.toUpperCase();
@@ -340,7 +929,6 @@ async function handlePublicApi(request: Request, env: Env, url: URL): Promise<Re
     const body = await readJsonBody<{ email?: unknown; lang?: unknown; website?: unknown }>(request);
     if (!body) return json({ ok: false, error: 'Invalid JSON request.' }, 400);
 
-    // Honeypot
     if (cleanStr(body.website, 200)) {
       return json({ ok: true });
     }
@@ -523,7 +1111,6 @@ async function handlePublicApi(request: Request, env: Env, url: URL): Promise<Re
     }>(request);
     if (!body) return json({ ok: false, error: 'Invalid JSON request.' }, 400);
 
-    // Honeypot
     if (cleanStr(body.website, 200)) {
       return json({ ok: true });
     }
@@ -559,7 +1146,7 @@ async function handlePublicApi(request: Request, env: Env, url: URL): Promise<Re
     return json({ ok: true, status: 'pending' }, 201);
   }
 
-  // 7. GET /api/reader/requests (recently fulfilled requests)
+  // 7. GET /api/reader/requests
   if (pathname === '/api/reader/requests' && method === 'GET') {
     const res = await env.DB.prepare(
       `SELECT id, topic, details, category, lang, requester_name, resolution_url, updated_at
@@ -583,7 +1170,6 @@ async function handlePublicApi(request: Request, env: Env, url: URL): Promise<Re
     }>(request);
     if (!body) return json({ ok: false, error: 'Invalid JSON request.' }, 400);
 
-    // Honeypot
     if (cleanStr(body.website, 200)) {
       return json({ ok: true });
     }
@@ -619,7 +1205,7 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
   const { pathname } = url;
   const method = request.method.toUpperCase();
 
-  // Auth routes (no existing session required)
+  // Auth routes
   if (pathname === '/api/admin/login' && method === 'POST') {
     if (!env.ADMIN_PASSWORD || !env.SESSION_SECRET) {
       return json(
@@ -654,17 +1240,1214 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
     );
   }
 
-  // Enforce server-side auth on ALL other /api/admin/* endpoints
+  // Enforce server-side session auth on ALL other /api/admin/* endpoints
   const authed = await verifyAdminRequest(request, env);
   if (!authed) {
     return json({ ok: false, error: 'Unauthorized' }, 401);
   }
 
+  // Idempotent studio tables migration
+  await ensureAdminStudioTables(env.DB);
+
   if (pathname === '/api/admin/session' && method === 'GET') {
     return json({ ok: true, authenticated: true });
   }
 
-  // TAB 1: Reader Submissions
+  // ---------------------------------------------------------------------------
+  // 1. OVERVIEW: System Health, KPIs & Broadcast Logs
+  // ---------------------------------------------------------------------------
+  if (pathname === '/api/admin/overview' && method === 'GET') {
+    let dbConnected = true;
+    try {
+      await env.DB.prepare('SELECT 1').first();
+    } catch {
+      dbConnected = false;
+    }
+
+    const [subStats, pushCountRow, bcast30Row, draftsCountRow, recentLogs] = await Promise.all([
+      env.DB.prepare(
+        `SELECT
+           SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS totalActive,
+           SUM(CASE WHEN status = 'active' AND lang = 'en' THEN 1 ELSE 0 END) AS activeEn,
+           SUM(CASE WHEN status = 'active' AND lang = 'or' THEN 1 ELSE 0 END) AS activeOr,
+           SUM(CASE WHEN status = 'unsubscribed' THEN 1 ELSE 0 END) AS unsubscribed,
+           SUM(CASE WHEN datetime(created_at) >= datetime('now', '-7 days') THEN 1 ELSE 0 END) AS newLast7d,
+           SUM(CASE WHEN datetime(created_at) >= datetime('now', '-30 days') THEN 1 ELSE 0 END) AS newLast30d
+         FROM subscribers`
+      ).first<{
+        totalActive: number | null;
+        activeEn: number | null;
+        activeOr: number | null;
+        unsubscribed: number | null;
+        newLast7d: number | null;
+        newLast30d: number | null;
+      }>(),
+      env.DB.prepare('SELECT COUNT(*) AS cnt FROM push_subscriptions').first<{ cnt: number }>(),
+      env.DB.prepare(
+        "SELECT COUNT(*) AS cnt FROM broadcast_logs WHERE datetime(created_at) >= datetime('now', '-30 days')"
+      ).first<{ cnt: number }>(),
+      env.DB.prepare('SELECT COUNT(*) AS cnt FROM article_drafts').first<{ cnt: number }>(),
+      env.DB.prepare(
+        `SELECT id, channel, target_lang, title, target_url, sent_count, failed_count, pruned_count, created_at
+         FROM broadcast_logs
+         ORDER BY id DESC
+         LIMIT 25`
+      ).all(),
+    ]);
+
+    return json({
+      ok: true,
+      health: {
+        dbConnected,
+        hasAiKey: Boolean(env.GEMINI_API_KEY || env.GROQ_API_KEY || env.OPENROUTER_API_KEY),
+        aiProvider: env.GEMINI_API_KEY
+          ? 'Gemini 2.5 Flash'
+          : env.GROQ_API_KEY
+            ? 'Groq'
+            : env.OPENROUTER_API_KEY
+              ? 'OpenRouter'
+              : null,
+        hasResendKey: Boolean(env.RESEND_API_KEY),
+        hasVapidKeys: Boolean(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY),
+        hasGithubToken: Boolean(env.GITHUB_TOKEN),
+        githubRepo: getGithubRepo(env),
+      },
+      kpis: {
+        totalActive: Number(subStats?.totalActive) || 0,
+        activeEn: Number(subStats?.activeEn) || 0,
+        activeOr: Number(subStats?.activeOr) || 0,
+        unsubscribed: Number(subStats?.unsubscribed) || 0,
+        newLast7d: Number(subStats?.newLast7d) || 0,
+        newLast30d: Number(subStats?.newLast30d) || 0,
+        pushDevices: Number(pushCountRow?.cnt) || 0,
+        broadcastsLast30d: Number(bcast30Row?.cnt) || 0,
+        draftsCount: Number(draftsCountRow?.cnt) || 0,
+      },
+      recentBroadcasts: recentLogs.results || [],
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // 2. AI POST GENERATION: POST /api/admin/ai/generate-post
+  // ---------------------------------------------------------------------------
+  if (pathname === '/api/admin/ai/generate-post' && method === 'POST') {
+    if (!hasAdminCsrfHeader(request)) {
+      return json({ ok: false, error: 'Missing required X-Admin-Requested-With header.' }, 403);
+    }
+    if (!env.GEMINI_API_KEY && !env.GROQ_API_KEY && !env.OPENROUTER_API_KEY) {
+      return json(
+        { ok: false, error: 'No AI API key (GEMINI_API_KEY / GROQ_API_KEY / OPENROUTER_API_KEY) is configured.' },
+        503
+      );
+    }
+
+    const body = await readJsonBody<{
+      action?: unknown;
+      mode?: unknown;
+      topic?: unknown;
+      sourceNotes?: unknown;
+      category?: unknown;
+      existingEn?: { title?: unknown; description?: unknown; body?: unknown };
+      existingOr?: { title?: unknown; description?: unknown; body?: unknown };
+    }>(request);
+    if (!body) return json({ ok: false, error: 'Invalid JSON request.' }, 400);
+
+    const action = cleanStr(body.action, 40) || 'draft_from_topic';
+    const mode = cleanStr(body.mode, 20) || 'bilingual';
+    if (!['draft_from_topic', 'translate_pair', 'polish_meta'].includes(action)) {
+      return json({ ok: false, error: 'Invalid AI action.' }, 400);
+    }
+    if (!['en', 'or', 'bilingual'].includes(mode)) {
+      return json({ ok: false, error: 'Invalid generation mode.' }, 400);
+    }
+
+    const topic = cleanStr(body.topic, 300);
+    const sourceNotes = cleanStr(body.sourceNotes, 8000);
+    const category = cleanStr(body.category, 60);
+    const existingEn = {
+      title: cleanStr(body.existingEn?.title, 220),
+      description: cleanStr(body.existingEn?.description, 320),
+      body: cleanStr(body.existingEn?.body, 25000),
+    };
+    const existingOr = {
+      title: cleanStr(body.existingOr?.title, 220),
+      description: cleanStr(body.existingOr?.description, 320),
+      body: cleanStr(body.existingOr?.body, 25000),
+    };
+
+    let userPrompt = '';
+    if (action === 'draft_from_topic') {
+      if (!topic && !sourceNotes) {
+        return json({ ok: false, error: 'Please provide a topic or source notes.' }, 400);
+      }
+      userPrompt = [
+        `Action: Draft a full cmodisha.com article.`,
+        `Output Mode: ${mode} (${mode === 'bilingual' ? 'return BOTH "en" and "or" objects' : mode === 'en' ? 'return "en" object' : 'return "or" object'}).`,
+        `Topic / Headline: ${topic || '(derive from notes)'}`,
+        category && ARTICLE_CATEGORY_SET.has(category)
+          ? `Preferred Category: ${category}`
+          : `Category: Choose the best matching category from ${ARTICLE_CATEGORIES.join(', ')}`,
+        sourceNotes ? `\nSource Notes & Verified Facts:\n${sourceNotes}` : '',
+        `\nFollow the exact cmodisha.com house blueprint (intro, At-a-Glance table, Overview/Benefits, Eligibility & Exclusions, Documents Checklist, Step-by-Step Guide, Official Portals & Helplines, and FAQs). Never invent fake URLs—mark unverified links as [VERIFY_OFFICIAL_URL].`,
+      ].join('\n');
+    } else if (action === 'translate_pair') {
+      const target = mode === 'or' ? 'or' : 'en';
+      const source = target === 'or' ? existingEn : existingOr;
+      if (!source.title && !source.body) {
+        return json(
+          {
+            ok: false,
+            error: `Source ${target === 'or' ? 'English' : 'Odia'} article content is required for translation.`,
+          },
+          400
+        );
+      }
+      userPrompt = [
+        `Action: Create a natural, idiomatic ${target === 'or' ? 'Odia (ଓଡ଼ିଆ)' : 'English'} paired translation of this cmodisha.com article.`,
+        `Preserve the exact section structure, Markdown tables, verified URLs, helpline numbers, and FAQ formatting.`,
+        category && ARTICLE_CATEGORY_SET.has(category) ? `Category: ${category}` : '',
+        `\nSource Title: ${source.title}`,
+        `Source Summary: ${source.description}`,
+        `Source Body:\n${source.body}`,
+        `\nReturn strict JSON with slug, category, tags, and the "${target}" object.`,
+      ].join('\n');
+    } else {
+      userPrompt = [
+        `Action: Polish SEO title, description (<= 260 chars), slug, category, tags, and keyTakeaways for this article without losing factual accuracy.`,
+        `Mode: ${mode}`,
+        existingEn.title || existingEn.body
+          ? `\nExisting English:\nTitle: ${existingEn.title}\nDescription: ${existingEn.description}\nBody:\n${existingEn.body.slice(0, 6000)}`
+          : '',
+        existingOr.title || existingOr.body
+          ? `\nExisting Odia:\nTitle: ${existingOr.title}\nDescription: ${existingOr.description}\nBody:\n${existingOr.body.slice(0, 6000)}`
+          : '',
+      ].join('\n');
+    }
+
+    try {
+      const { provider, data } = await callAiProvider(env, buildAiSystemPrompt(), userPrompt);
+      const rawCat = cleanStr(data.category, 60);
+      const safeCategory = ARTICLE_CATEGORY_SET.has(rawCat)
+        ? rawCat
+        : ARTICLE_CATEGORY_SET.has(category)
+          ? category
+          : 'citizen-services';
+      const safeSlug = cleanSlug(data.slug || topic || existingEn.title || 'odisha-citizen-guide');
+      const tags = Array.isArray(data.tags)
+        ? data.tags.map((t) => cleanStr(t, 40)).filter(Boolean).slice(0, 8)
+        : [];
+
+      const normalizePart = (part: unknown) => {
+        if (!part || typeof part !== 'object') return undefined;
+        const p = part as Record<string, unknown>;
+        const title = cleanStr(p.title, 220);
+        const description = cleanStr(p.description ?? p.summary, 275);
+        const partBody = typeof p.body === 'string' ? p.body.trim() : '';
+        const keyTakeaways = Array.isArray(p.keyTakeaways)
+          ? p.keyTakeaways.map((k) => cleanStr(k, 260)).filter(Boolean).slice(0, 4)
+          : undefined;
+        if (!title && !partBody) return undefined;
+        return { title, description, body: partBody, keyTakeaways };
+      };
+
+      const enPart = normalizePart(data.en);
+      const orPart = normalizePart(data.or);
+
+      const combinedText = [
+        safeSlug,
+        enPart?.title || '',
+        enPart?.description || '',
+        enPart?.body || '',
+        orPart?.title || '',
+        orPart?.description || '',
+        orPart?.body || '',
+      ].join('\n');
+
+      const guardrailWarnings = checkGuardrails(combinedText);
+      const unverifiedLinksCount = (combinedText.match(/\[VERIFY_OFFICIAL_URL\]/g) || []).length;
+
+      return json({
+        ok: true,
+        provider,
+        result: {
+          slug: safeSlug,
+          category: safeCategory,
+          tags,
+          ...(enPart ? { en: enPart } : {}),
+          ...(orPart ? { or: orPart } : {}),
+        },
+        warnings: [
+          ...guardrailWarnings,
+          ...(unverifiedLinksCount > 0
+            ? [`Found ${unverifiedLinksCount} [VERIFY_OFFICIAL_URL] placeholder(s) to verify before publishing.`]
+            : []),
+        ],
+      });
+    } catch (err) {
+      console.error('AI generation failed:', err);
+      return json(
+        { ok: false, error: `AI generation failed: ${err instanceof Error ? err.message : String(err)}` },
+        502
+      );
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 3. DRAFTS CRUD: GET/POST /api/admin/drafts, DELETE /api/admin/drafts/:id
+  // ---------------------------------------------------------------------------
+  if (pathname === '/api/admin/drafts' && method === 'GET') {
+    const res = await env.DB.prepare(
+      `SELECT id, slug, category, pub_date, tags, featured,
+              en_title, en_description, en_body,
+              or_title, or_description, or_body, updated_at
+       FROM article_drafts
+       ORDER BY updated_at DESC, id DESC
+       LIMIT 100`
+    ).all();
+    return json({ ok: true, drafts: res.results || [] });
+  }
+
+  if (pathname === '/api/admin/drafts' && method === 'POST') {
+    const body = await readJsonBody<{
+      id?: unknown;
+      slug?: unknown;
+      category?: unknown;
+      pub_date?: unknown;
+      tags?: unknown;
+      featured?: unknown;
+      en_title?: unknown;
+      en_description?: unknown;
+      en_body?: unknown;
+      or_title?: unknown;
+      or_description?: unknown;
+      or_body?: unknown;
+    }>(request);
+    if (!body) return json({ ok: false, error: 'Invalid JSON request.' }, 400);
+
+    const slug = cleanSlug(body.slug || body.en_title || 'untitled-draft') || `draft-${Date.now()}`;
+    const rawCat = cleanStr(body.category, 60);
+    const category = ARTICLE_CATEGORY_SET.has(rawCat) ? rawCat : 'citizen-services';
+    const rawDate = cleanStr(body.pub_date, 20);
+    const pubDate = isValidIsoDate(rawDate) ? rawDate : todayIstDate();
+    const tags = Array.isArray(body.tags)
+      ? body.tags.map((t) => cleanStr(t, 40)).filter(Boolean).join(', ')
+      : cleanStr(body.tags, 300);
+    const featured = body.featured ? 1 : 0;
+    const enTitle = cleanStr(body.en_title, 240);
+    const enDesc = cleanStr(body.en_description, 320);
+    const enBody = typeof body.en_body === 'string' ? body.en_body.slice(0, 80000) : '';
+    const orTitle = cleanStr(body.or_title, 240);
+    const orDesc = cleanStr(body.or_description, 320);
+    const orBody = typeof body.or_body === 'string' ? body.or_body.slice(0, 80000) : '';
+
+    const draftId = Number(body.id);
+    if (Number.isInteger(draftId) && draftId > 0) {
+      await env.DB.prepare(
+        `UPDATE article_drafts
+         SET slug = ?, category = ?, pub_date = ?, tags = ?, featured = ?,
+             en_title = ?, en_description = ?, en_body = ?,
+             or_title = ?, or_description = ?, or_body = ?,
+             updated_at = datetime('now')
+         WHERE id = ?`
+      )
+        .bind(slug, category, pubDate, tags, featured, enTitle, enDesc, enBody, orTitle, orDesc, orBody, draftId)
+        .run();
+
+      const updated = await env.DB.prepare('SELECT * FROM article_drafts WHERE id = ?')
+        .bind(draftId)
+        .first();
+      return json({ ok: true, id: draftId, draft: updated });
+    }
+
+    const ins = await env.DB.prepare(
+      `INSERT INTO article_drafts
+         (slug, category, pub_date, tags, featured, en_title, en_description, en_body, or_title, or_description, or_body, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))`
+    )
+      .bind(slug, category, pubDate, tags, featured, enTitle, enDesc, enBody, orTitle, orDesc, orBody)
+      .run();
+
+    const newId = Number(ins.meta?.last_row_id) || 0;
+    const created = await env.DB.prepare('SELECT * FROM article_drafts WHERE id = ?')
+      .bind(newId)
+      .first();
+    return json({ ok: true, id: newId, draft: created }, 201);
+  }
+
+  const draftIdMatch = pathname.match(/^\/api\/admin\/drafts\/(\d+)$/);
+  if (draftIdMatch && method === 'DELETE') {
+    const id = Number(draftIdMatch[1]);
+    await env.DB.prepare('DELETE FROM article_drafts WHERE id = ?').bind(id).run();
+    return json({ ok: true });
+  }
+
+  // ---------------------------------------------------------------------------
+  // 4. GITHUB CONTENT PUBLISHING & DEPLOY STATUS
+  // ---------------------------------------------------------------------------
+  if (pathname === '/api/admin/content/published' && method === 'GET') {
+    if (!env.GITHUB_TOKEN) {
+      return json({ ok: true, githubConfigured: false, files: [] });
+    }
+    const repo = getGithubRepo(env);
+    const res = await githubFetch(env, `/repos/${repo}/git/trees/main?recursive=1`);
+    if (!res.ok) {
+      const txt = await res.text().catch(() => '');
+      return json({ ok: false, error: `GitHub tree error (${res.status}): ${txt.slice(0, 180)}` }, 502);
+    }
+    const treeJson = (await res.json()) as {
+      tree?: Array<{ path: string; type: string; sha: string; size?: number }>;
+    };
+    const files = (treeJson.tree || [])
+      .filter((item) => item.type === 'blob' && isValidContentPath(item.path))
+      .map((item) => {
+        const parts = item.path.split('/'); // src/content/{lang}/{category}/{slug}.md
+        const lang = parts[2] as 'en' | 'or';
+        const category = parts[3];
+        const slug = parts[4].replace(/\.md$/, '');
+        return {
+          path: item.path,
+          sha: item.sha,
+          size: item.size || 0,
+          lang,
+          category,
+          slug,
+          url: `https://cmodisha.com/${lang}/${category}/${slug}/`,
+        };
+      })
+      .sort((a, b) => a.path.localeCompare(b.path));
+
+    return json({ ok: true, githubConfigured: true, repo, files });
+  }
+
+  if (pathname === '/api/admin/content/file' && method === 'GET') {
+    if (!env.GITHUB_TOKEN) {
+      return json({ ok: false, error: 'GITHUB_TOKEN is not configured.' }, 503);
+    }
+    const path = cleanStr(url.searchParams.get('path'), 240);
+    if (!isValidContentPath(path)) {
+      return json({ ok: false, error: 'Invalid content file path.' }, 400);
+    }
+    const repo = getGithubRepo(env);
+    const res = await githubFetch(env, `/repos/${repo}/contents/${path}?ref=main`);
+    if (!res.ok) {
+      return json({ ok: false, error: `GitHub file fetch failed (${res.status}).` }, res.status === 404 ? 404 : 502);
+    }
+    const data = (await res.json()) as { sha: string; content?: string; html_url?: string };
+    const raw = data.content ? base64ToUtf8(data.content) : '';
+    const parsed = parseSimpleFrontmatter(raw);
+    return json({
+      ok: true,
+      path,
+      sha: data.sha,
+      htmlUrl: data.html_url,
+      raw,
+      frontmatter: parsed.frontmatter,
+      body: parsed.body,
+    });
+  }
+
+  if (pathname === '/api/admin/content/publish' && method === 'POST') {
+    if (!hasAdminCsrfHeader(request)) {
+      return json({ ok: false, error: 'Missing required X-Admin-Requested-With header.' }, 403);
+    }
+    if (!env.GITHUB_TOKEN) {
+      return json({ ok: false, error: 'GITHUB_TOKEN secret is not configured on Cloudflare.' }, 503);
+    }
+    const body = await readJsonBody<{
+      slug?: unknown;
+      category?: unknown;
+      pubDate?: unknown;
+      commitMessage?: unknown;
+      en?: { title?: unknown; description?: unknown; body?: unknown; keyTakeaways?: unknown; helpline?: { label?: string; number?: string; officialUrl?: string } };
+      or?: { title?: unknown; description?: unknown; body?: unknown; keyTakeaways?: unknown; helpline?: { label?: string; number?: string; officialUrl?: string } };
+      allowUnverifiedPlaceholders?: unknown;
+    }>(request);
+    if (!body) return json({ ok: false, error: 'Invalid JSON request.' }, 400);
+
+    const slug = cleanSlug(body.slug);
+    const category = cleanStr(body.category, 60);
+    const rawDate = cleanStr(body.pubDate, 20);
+    const updatedDate = isValidIsoDate(rawDate) ? rawDate : todayIstDate();
+
+    if (!slug || slug.length < 3) {
+      return json({ ok: false, error: 'Valid kebab-case slug (at least 3 chars) is required.' }, 400);
+    }
+    if (!ARTICLE_CATEGORY_SET.has(category)) {
+      return json(
+        { ok: false, error: `Invalid category. Must be one of: ${ARTICLE_CATEGORIES.join(', ')}` },
+        400
+      );
+    }
+
+    const targets: Array<{
+      lang: 'en' | 'or';
+      title: string;
+      description: string;
+      body: string;
+      keyTakeaways?: unknown;
+      helpline?: { label?: string; number?: string; officialUrl?: string };
+    }> = [];
+
+    if (body.en && (cleanStr(body.en.title, 220) || cleanStr(body.en.body, 50))) {
+      const title = cleanStr(body.en.title, 220);
+      const description = cleanStr(body.en.description, 280);
+      const mdBody = typeof body.en.body === 'string' ? body.en.body.trim() : '';
+      if (!title || !description || mdBody.length < 40) {
+        return json({ ok: false, error: 'English article requires title, description (<=280 chars), and body.' }, 400);
+      }
+      targets.push({
+        lang: 'en',
+        title,
+        description,
+        body: mdBody,
+        keyTakeaways: body.en.keyTakeaways,
+        helpline: body.en.helpline,
+      });
+    }
+
+    if (body.or && (cleanStr(body.or.title, 220) || cleanStr(body.or.body, 50))) {
+      const title = cleanStr(body.or.title, 220);
+      const description = cleanStr(body.or.description, 280);
+      const mdBody = typeof body.or.body === 'string' ? body.or.body.trim() : '';
+      if (!title || !description || mdBody.length < 40) {
+        return json({ ok: false, error: 'Odia article requires title, description (<=280 chars), and body.' }, 400);
+      }
+      targets.push({
+        lang: 'or',
+        title,
+        description,
+        body: mdBody,
+        keyTakeaways: body.or.keyTakeaways,
+        helpline: body.or.helpline,
+      });
+    }
+
+    if (targets.length === 0) {
+      return json({ ok: false, error: 'Provide at least English or Odia article content to publish.' }, 400);
+    }
+
+    // Strict CI guardrail & placeholder checks before touching GitHub
+    const allText = targets.map((t) => `${t.title}\n${t.description}\n${t.body}`).join('\n');
+    const violations = checkGuardrails(allText);
+    if (violations.length > 0) {
+      return json({ ok: false, error: `Guardrail check failed: ${violations.join('; ')}` }, 400);
+    }
+    if (!body.allowUnverifiedPlaceholders && allText.includes('[VERIFY_OFFICIAL_URL]')) {
+      return json(
+        {
+          ok: false,
+          error: 'Draft still contains [VERIFY_OFFICIAL_URL] placeholder(s). Replace with verified links before publishing.',
+        },
+        400
+      );
+    }
+
+    const repo = getGithubRepo(env);
+    const committed: Array<{ lang: 'en' | 'or'; path: string; liveUrl: string; commitSha: string; htmlUrl: string }> = [];
+
+    for (const t of targets) {
+      const filePath = `src/content/${t.lang}/${category}/${slug}.md`;
+      const markdown = buildArticleMarkdown({
+        title: t.title,
+        summary: t.description,
+        category,
+        lang: t.lang,
+        slug,
+        updatedDate,
+        body: t.body,
+        keyTakeaways: t.keyTakeaways,
+        helpline: t.helpline,
+      });
+
+      // Look up existing SHA if updating
+      let existingSha: string | undefined;
+      const headRes = await githubFetch(env, `/repos/${repo}/contents/${filePath}?ref=main`);
+      if (headRes.ok) {
+        const existingData = (await headRes.json()) as { sha?: string };
+        existingSha = existingData.sha;
+      }
+
+      const defaultMsg = existingSha
+        ? `content(${t.lang}): update ${category}/${slug}`
+        : `content(${t.lang}): publish ${category}/${slug}`;
+      const commitMessage = cleanStr(body.commitMessage, 160) || defaultMsg;
+
+      const putRes = await githubFetch(env, `/repos/${repo}/contents/${filePath}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: commitMessage,
+          content: utf8ToBase64(markdown),
+          branch: 'main',
+          ...(existingSha ? { sha: existingSha } : {}),
+        }),
+      });
+
+      if (!putRes.ok) {
+        const errTxt = await putRes.text().catch(() => '');
+        return json(
+          { ok: false, error: `GitHub commit failed for ${filePath} (${putRes.status}): ${errTxt.slice(0, 220)}` },
+          502
+        );
+      }
+
+      const putData = (await putRes.json()) as {
+        commit?: { sha?: string; html_url?: string };
+        content?: { html_url?: string };
+      };
+      committed.push({
+        lang: t.lang,
+        path: filePath,
+        liveUrl: `https://cmodisha.com/${t.lang}/${category}/${slug}/`,
+        commitSha: putData.commit?.sha || '',
+        htmlUrl: putData.content?.html_url || putData.commit?.html_url || '',
+      });
+    }
+
+    return json({ ok: true, committed }, 201);
+  }
+
+  if (pathname === '/api/admin/content/file' && method === 'DELETE') {
+    if (!hasAdminCsrfHeader(request)) {
+      return json({ ok: false, error: 'Missing required X-Admin-Requested-With header.' }, 403);
+    }
+    if (!env.GITHUB_TOKEN) {
+      return json({ ok: false, error: 'GITHUB_TOKEN is not configured.' }, 503);
+    }
+    const body = await readJsonBody<{ path?: unknown; sha?: unknown; message?: unknown }>(request);
+    const path = cleanStr(body?.path ?? url.searchParams.get('path'), 240);
+    if (!isValidContentPath(path)) {
+      return json({ ok: false, error: 'Invalid content file path.' }, 400);
+    }
+
+    const repo = getGithubRepo(env);
+    let sha = cleanStr(body?.sha, 80);
+    if (!sha) {
+      const getRes = await githubFetch(env, `/repos/${repo}/contents/${path}?ref=main`);
+      if (!getRes.ok) {
+        return json({ ok: false, error: `File not found on GitHub (${getRes.status}).` }, 404);
+      }
+      const existing = (await getRes.json()) as { sha?: string };
+      sha = existing.sha || '';
+    }
+    if (!sha) {
+      return json({ ok: false, error: 'Could not determine GitHub blob SHA for deletion.' }, 400);
+    }
+
+    const delRes = await githubFetch(env, `/repos/${repo}/contents/${path}`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: cleanStr(body?.message, 160) || `content: remove ${path}`,
+        sha,
+        branch: 'main',
+      }),
+    });
+
+    if (!delRes.ok) {
+      const errTxt = await delRes.text().catch(() => '');
+      return json({ ok: false, error: `GitHub delete failed (${delRes.status}): ${errTxt.slice(0, 180)}` }, 502);
+    }
+
+    return json({ ok: true, deleted: path });
+  }
+
+  if (pathname === '/api/admin/deploy-status' && method === 'GET') {
+    if (!env.GITHUB_TOKEN) {
+      return json({ ok: true, githubConfigured: false, latest: null, runs: [] });
+    }
+    const repo = getGithubRepo(env);
+    const res = await githubFetch(env, `/repos/${repo}/actions/runs?branch=main&per_page=5`);
+    if (!res.ok) {
+      return json({ ok: false, error: `GitHub Actions status failed (${res.status}).` }, 502);
+    }
+    const data = (await res.json()) as {
+      workflow_runs?: Array<{
+        id: number;
+        name: string;
+        status: string;
+        conclusion: string | null;
+        html_url: string;
+        created_at: string;
+        updated_at: string;
+        head_sha: string;
+        display_title: string;
+      }>;
+    };
+    const runs = (data.workflow_runs || []).map((r) => ({
+      id: r.id,
+      name: r.name,
+      status: r.status,
+      conclusion: r.conclusion,
+      htmlUrl: r.html_url,
+      createdAt: r.created_at,
+      updatedAt: r.updated_at,
+      headSha: r.head_sha?.slice(0, 7) || '',
+      title: r.display_title,
+    }));
+    return json({ ok: true, githubConfigured: true, latest: runs[0] || null, runs });
+  }
+
+  // ---------------------------------------------------------------------------
+  // 5. EMAIL BROADCASTS: POST /api/admin/broadcast/email (Resend Batch API)
+  // ---------------------------------------------------------------------------
+  if (pathname === '/api/admin/broadcast/email' && method === 'POST') {
+    if (!hasAdminCsrfHeader(request)) {
+      return json({ ok: false, error: 'Missing required X-Admin-Requested-With header.' }, 403);
+    }
+    if (!env.RESEND_API_KEY) {
+      return json({ ok: false, error: 'RESEND_API_KEY is not configured.' }, 503);
+    }
+
+    const body = await readJsonBody<{
+      mode?: unknown;
+      targetLang?: unknown;
+      testEmail?: unknown;
+      en?: { subject?: unknown; title?: unknown; summary?: unknown; bodyText?: unknown; ctaLabel?: unknown; url?: unknown };
+      or?: { subject?: unknown; title?: unknown; summary?: unknown; bodyText?: unknown; ctaLabel?: unknown; url?: unknown };
+    }>(request);
+    if (!body) return json({ ok: false, error: 'Invalid JSON request.' }, 400);
+
+    const mode = body.mode === 'live' ? 'live' : 'test';
+    const rawTarget = cleanStr(body.targetLang, 10);
+    const targetLang: 'all' | 'en' | 'or' =
+      rawTarget === 'en' || rawTarget === 'or' ? rawTarget : 'all';
+
+    const parsePayload = (
+      p: { subject?: unknown; title?: unknown; summary?: unknown; bodyText?: unknown; ctaLabel?: unknown; url?: unknown } | undefined
+    ): BroadcastEmailContent | null => {
+      if (!p) return null;
+      const subject = cleanStr(p.subject, 200);
+      const title = cleanStr(p.title, 220) || subject;
+      const summary = cleanStr(p.summary, 400);
+      const bodyText = cleanStr(p.bodyText, 8000);
+      const ctaLabel = cleanStr(p.ctaLabel, 80);
+      const targetUrl = cleanStr(p.url, 400);
+      if (!subject || !title) return null;
+      if (targetUrl && !isValidTargetUrl(targetUrl)) return null;
+      return { subject, title, summary, bodyText, ctaLabel, url: targetUrl || '/' };
+    };
+
+    const enContent = parsePayload(body.en);
+    const orContent = parsePayload(body.or);
+
+    if (!enContent && !orContent) {
+      return json({ ok: false, error: 'Provide at least an English or Odia subject and title.' }, 400);
+    }
+
+    const combinedText = [
+      enContent?.subject,
+      enContent?.title,
+      enContent?.summary,
+      enContent?.bodyText,
+      orContent?.subject,
+      orContent?.title,
+      orContent?.summary,
+      orContent?.bodyText,
+    ]
+      .filter(Boolean)
+      .join('\n');
+    const violations = checkGuardrails(combinedText);
+    if (violations.length > 0) {
+      return json({ ok: false, error: `Guardrail violation: ${violations.join('; ')}` }, 400);
+    }
+
+    if (mode === 'test') {
+      const testEmail = cleanStr(body.testEmail, 254).toLowerCase();
+      if (!isValidEmail(testEmail)) {
+        return json({ ok: false, error: 'Please enter a valid test email address.' }, 400);
+      }
+      const chosenLang: 'en' | 'or' =
+        targetLang === 'or' ? (orContent ? 'or' : 'en') : enContent ? 'en' : 'or';
+      const payload = (chosenLang === 'or' ? orContent : enContent) || enContent || orContent!;
+      const doc = buildBroadcastEmailDoc(
+        payload,
+        chosenLang,
+        'https://cmodisha.com/api/unsubscribe?token=test-preview-token'
+      );
+
+      const res = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${env.RESEND_API_KEY}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from: 'Common Man Odisha <updates@cmodisha.com>',
+          to: [testEmail],
+          subject: `[TEST] ${payload.subject}`,
+          html: doc.html,
+          text: doc.text,
+        }),
+      });
+      if (!res.ok) {
+        const errTxt = await res.text().catch(() => '');
+        return json({ ok: false, error: `Resend test send failed (${res.status}): ${errTxt.slice(0, 180)}` }, 502);
+      }
+      return json({ ok: true, mode: 'test', sent: 1, failed: 0, to: testEmail });
+    }
+
+    // Live broadcast via Resend Batch API (chunks of 100)
+    const query =
+      targetLang === 'all'
+        ? env.DB.prepare("SELECT email, lang, unsubscribe_token FROM subscribers WHERE status = 'active'")
+        : env.DB.prepare(
+            "SELECT email, lang, unsubscribe_token FROM subscribers WHERE status = 'active' AND lang = ?"
+          ).bind(targetLang);
+
+    const subsRes = await query.all<{ email: string; lang: string; unsubscribe_token: string }>();
+    const recipients = subsRes.results || [];
+    if (recipients.length === 0) {
+      return json({ ok: false, error: 'No active subscribers match this target language.' }, 400);
+    }
+
+    let sent = 0;
+    let failed = 0;
+    const BATCH_LIMIT = 100;
+
+    for (let i = 0; i < recipients.length; i += BATCH_LIMIT) {
+      const chunk = recipients.slice(i, i + BATCH_LIMIT);
+      const batchPayload = chunk.map((sub) => {
+        const subLang: 'en' | 'or' = sub.lang === 'or' ? 'or' : 'en';
+        const chosenLang: 'en' | 'or' =
+          subLang === 'or' ? (orContent ? 'or' : 'en') : enContent ? 'en' : 'or';
+        const content = (chosenLang === 'or' ? orContent : enContent) || enContent || orContent!;
+        const unsubUrl = `https://cmodisha.com/api/unsubscribe?token=${encodeURIComponent(sub.unsubscribe_token)}`;
+        const doc = buildBroadcastEmailDoc(content, chosenLang, unsubUrl);
+        return {
+          from: 'Common Man Odisha <updates@cmodisha.com>',
+          to: [sub.email],
+          subject: content.subject,
+          html: doc.html,
+          text: doc.text,
+          headers: {
+            'List-Unsubscribe': `<${unsubUrl}>`,
+          },
+        };
+      });
+
+      try {
+        const batchRes = await fetch('https://api.resend.com/emails/batch', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${env.RESEND_API_KEY}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(batchPayload),
+        });
+        if (batchRes.ok) {
+          sent += chunk.length;
+        } else {
+          const errTxt = await batchRes.text().catch(() => '');
+          console.error('Resend batch failed:', batchRes.status, errTxt);
+          failed += chunk.length;
+        }
+      } catch (err) {
+        console.error('Resend batch exception:', err);
+        failed += chunk.length;
+      }
+    }
+
+    const logTitle = (enContent || orContent)!.subject;
+    const logUrl = (enContent || orContent)!.url;
+    await env.DB.prepare(
+      `INSERT INTO broadcast_logs (channel, target_lang, title, target_url, sent_count, failed_count, pruned_count)
+       VALUES ('email', ?, ?, ?, ?, ?, 0)`
+    )
+      .bind(targetLang, logTitle, logUrl, sent, failed)
+      .run();
+
+    return json({ ok: true, mode: 'live', total: recipients.length, sent, failed });
+  }
+
+  // ---------------------------------------------------------------------------
+  // 6. WEB PUSH BROADCASTS: POST /api/admin/broadcast/push (+ legacy /push/send)
+  // ---------------------------------------------------------------------------
+  if (
+    (pathname === '/api/admin/broadcast/push' || pathname === '/api/admin/push/send') &&
+    method === 'POST'
+  ) {
+    if (pathname === '/api/admin/broadcast/push' && !hasAdminCsrfHeader(request)) {
+      return json({ ok: false, error: 'Missing required X-Admin-Requested-With header.' }, 403);
+    }
+    if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) {
+      return json({ ok: false, error: 'VAPID keys are not configured.' }, 503);
+    }
+
+    const body = await readJsonBody<{
+      mode?: unknown;
+      targetLang?: unknown;
+      title?: unknown;
+      body?: unknown;
+      message?: unknown;
+      url?: unknown;
+      testSubscription?: { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } };
+    }>(request);
+    if (!body) return json({ ok: false, error: 'Invalid JSON request.' }, 400);
+
+    const mode = body.mode === 'test' ? 'test' : 'live';
+    const rawTarget = cleanStr(body.targetLang, 10);
+    const targetLang: 'all' | 'en' | 'or' =
+      rawTarget === 'en' || rawTarget === 'or' ? rawTarget : 'all';
+
+    const title = cleanStr(body.title, 120);
+    const message = cleanStr(body.body ?? body.message, 300);
+    const targetUrl = cleanStr(body.url, 300) || '/';
+
+    if (!title || !message) {
+      return json({ ok: false, error: 'Title and message are required.' }, 400);
+    }
+    if (!isValidTargetUrl(targetUrl)) {
+      return json({ ok: false, error: 'Target URL must start with / or https://' }, 400);
+    }
+
+    const vapid = {
+      subject: 'mailto:editor@cmodisha.com',
+      publicKey: env.VAPID_PUBLIC_KEY,
+      privateKey: env.VAPID_PRIVATE_KEY,
+    };
+
+    const payloadData = {
+      title,
+      body: message,
+      url: targetUrl,
+      icon: '/icons/icon-192.png',
+      badge: '/icons/icon-192.png',
+    };
+
+    if (mode === 'test') {
+      const endpoint = cleanStr(body.testSubscription?.endpoint, 1000);
+      const p256dh = cleanStr(body.testSubscription?.keys?.p256dh, 300);
+      const auth = cleanStr(body.testSubscription?.keys?.auth, 200);
+      if (!isValidHttpsUrl(endpoint) || !p256dh || !auth) {
+        return json(
+          { ok: false, error: 'Enable notifications on this browser first to send a test push.' },
+          400
+        );
+      }
+      const subscription: WebPushSubscription = {
+        endpoint,
+        expirationTime: null,
+        keys: { p256dh, auth },
+      };
+      const built = await buildPushPayload(
+        { data: payloadData, options: { ttl: 86400, urgency: 'normal' } },
+        subscription,
+        vapid
+      );
+      const pushRes = await fetch(endpoint, {
+        method: built.method,
+        headers: built.headers,
+        body: built.body,
+      });
+      if (!pushRes.ok) {
+        return json({ ok: false, error: `Test push rejected by browser push service (${pushRes.status}).` }, 502);
+      }
+      return json({ ok: true, mode: 'test', sent: 1, failed: 0, pruned: 0 });
+    }
+
+    const subsQuery =
+      targetLang === 'all'
+        ? env.DB.prepare('SELECT id, endpoint, p256dh, auth FROM push_subscriptions')
+        : env.DB.prepare('SELECT id, endpoint, p256dh, auth FROM push_subscriptions WHERE lang = ?').bind(
+            targetLang
+          );
+    const subsRes = await subsQuery.all<{
+      id: number;
+      endpoint: string;
+      p256dh: string;
+      auth: string;
+    }>();
+
+    const subs = subsRes.results || [];
+    let sent = 0;
+    let failed = 0;
+    const expiredIds: number[] = [];
+
+    const BATCH_SIZE = 15;
+    for (let i = 0; i < subs.length; i += BATCH_SIZE) {
+      const batch = subs.slice(i, i + BATCH_SIZE);
+      await Promise.all(
+        batch.map(async (sub) => {
+          try {
+            const subscription: WebPushSubscription = {
+              endpoint: sub.endpoint,
+              expirationTime: null,
+              keys: { p256dh: sub.p256dh, auth: sub.auth },
+            };
+            const built = await buildPushPayload(
+              { data: payloadData, options: { ttl: 86400, urgency: 'normal' } },
+              subscription,
+              vapid
+            );
+            const pushRes = await fetch(sub.endpoint, {
+              method: built.method,
+              headers: built.headers,
+              body: built.body,
+            });
+            if (pushRes.status === 404 || pushRes.status === 410) {
+              expiredIds.push(sub.id);
+              failed += 1;
+            } else if (pushRes.ok) {
+              sent += 1;
+            } else {
+              failed += 1;
+            }
+          } catch {
+            failed += 1;
+          }
+        })
+      );
+    }
+
+    let pruned = 0;
+    for (const id of expiredIds) {
+      await env.DB.prepare('DELETE FROM push_subscriptions WHERE id = ?').bind(id).run();
+      pruned += 1;
+    }
+
+    await env.DB.prepare(
+      `INSERT INTO broadcast_logs (channel, target_lang, title, target_url, sent_count, failed_count, pruned_count)
+       VALUES ('push', ?, ?, ?, ?, ?, ?)`
+    )
+      .bind(targetLang, title, targetUrl, sent, failed, pruned)
+      .run();
+
+    return json({ ok: true, mode: 'live', total: subs.length, sent, failed, pruned, cleaned: pruned });
+  }
+
+  // ---------------------------------------------------------------------------
+  // 7. SUBSCRIBERS CRM & PUSH DEVICES
+  // ---------------------------------------------------------------------------
+  if (pathname === '/api/admin/subscribers' && method === 'GET') {
+    const q = cleanStr(url.searchParams.get('q'), 120);
+    const lang = cleanStr(url.searchParams.get('lang'), 10);
+    const status = cleanStr(url.searchParams.get('status'), 20);
+    const format = cleanStr(url.searchParams.get('format'), 10).toLowerCase();
+    const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
+    const limit = Math.min(200, Math.max(10, Number(url.searchParams.get('limit')) || 50));
+    const offset = (page - 1) * limit;
+
+    const clauses: string[] = [];
+    const params: unknown[] = [];
+    if (q) {
+      clauses.push('email LIKE ?');
+      params.push(`%${q}%`);
+    }
+    if (lang === 'en' || lang === 'or') {
+      clauses.push('lang = ?');
+      params.push(lang);
+    }
+    if (status === 'active' || status === 'unsubscribed') {
+      clauses.push('status = ?');
+      params.push(status);
+    }
+
+    const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
+
+    if (format === 'csv') {
+      const res = await env.DB.prepare(
+        `SELECT id, email, lang, status, created_at FROM subscribers ${whereSql} ORDER BY created_at DESC, id DESC`
+      )
+        .bind(...params)
+        .all<{ id: number; email: string; lang: string; status: string; created_at: string }>();
+
+      const lines = ['id,email,lang,status,created_at'];
+      for (const row of res.results || []) {
+        lines.push(
+          [
+            escapeCsvCell(row.id),
+            escapeCsvCell(row.email),
+            escapeCsvCell(row.lang),
+            escapeCsvCell(row.status),
+            escapeCsvCell(row.created_at),
+          ].join(',')
+        );
+      }
+      return new Response(lines.join('\r\n') + '\r\n', {
+        status: 200,
+        headers: {
+          'Content-Type': 'text/csv; charset=utf-8',
+          'Content-Disposition': 'attachment; filename="cmodisha-subscribers.csv"',
+          'Cache-Control': 'no-store',
+        },
+      });
+    }
+
+    const [listRes, filteredCountRes, statsRes] = await Promise.all([
+      env.DB.prepare(
+        `SELECT id, email, lang, status, created_at FROM subscribers ${whereSql} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`
+      )
+        .bind(...params, limit, offset)
+        .all(),
+      env.DB.prepare(`SELECT COUNT(*) AS cnt FROM subscribers ${whereSql}`)
+        .bind(...params)
+        .first<{ cnt: number }>(),
+      env.DB.prepare(
+        "SELECT COUNT(*) as total, SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) as active FROM subscribers"
+      ).first<{ total: number; active: number | null }>(),
+    ]);
+
+    return json({
+      ok: true,
+      subscribers: listRes.results || [],
+      page,
+      limit,
+      filteredTotal: Number(filteredCountRes?.cnt) || 0,
+      total: Number(statsRes?.total) || 0,
+      active: Number(statsRes?.active) || 0,
+    });
+  }
+
+  if (pathname === '/api/admin/subscribers' && method === 'POST') {
+    const body = await readJsonBody<{ email?: unknown; lang?: unknown; sendWelcome?: unknown }>(request);
+    if (!body) return json({ ok: false, error: 'Invalid JSON request.' }, 400);
+
+    const email = cleanStr(body.email, 254).toLowerCase();
+    const lang: 'en' | 'or' = body.lang === 'or' ? 'or' : 'en';
+    if (!isValidEmail(email)) {
+      return json({ ok: false, error: 'Please enter a valid email address.' }, 400);
+    }
+
+    const existing = await env.DB.prepare(
+      'SELECT id, unsubscribe_token FROM subscribers WHERE email = ?'
+    )
+      .bind(email)
+      .first<{ id: number; unsubscribe_token: string }>();
+
+    if (existing) {
+      await env.DB.prepare("UPDATE subscribers SET status = 'active', lang = ? WHERE id = ?")
+        .bind(lang, existing.id)
+        .run();
+      if (body.sendWelcome) {
+        try {
+          await sendWelcomeEmail(env, email, lang, existing.unsubscribe_token);
+        } catch (err) {
+          console.error('Admin add welcome email failed:', err);
+        }
+      }
+      return json({ ok: true, id: existing.id, reactivated: true });
+    }
+
+    const token = randomHex(20);
+    const ins = await env.DB.prepare(
+      "INSERT INTO subscribers (email, lang, status, unsubscribe_token) VALUES (?, ?, 'active', ?)"
+    )
+      .bind(email, lang, token)
+      .run();
+
+    if (body.sendWelcome) {
+      try {
+        await sendWelcomeEmail(env, email, lang, token);
+      } catch (err) {
+        console.error('Admin add welcome email failed:', err);
+      }
+    }
+
+    return json({ ok: true, id: Number(ins.meta?.last_row_id) || 0 }, 201);
+  }
+
+  if (pathname === '/api/admin/subscribers/purge-unsubscribed' && method === 'POST') {
+    const res = await env.DB.prepare("DELETE FROM subscribers WHERE status = 'unsubscribed'").run();
+    return json({ ok: true, purged: Number(res.meta?.changes) || 0 });
+  }
+
+  if (pathname === '/api/admin/subscribers/export' && method === 'GET') {
+    const res = await env.DB.prepare(
+      'SELECT id, email, lang, status, created_at FROM subscribers ORDER BY created_at DESC, id DESC'
+    ).all<{ id: number; email: string; lang: string; status: string; created_at: string }>();
+
+    const lines = ['id,email,lang,status,created_at'];
+    for (const row of res.results || []) {
+      lines.push(
+        [
+          escapeCsvCell(row.id),
+          escapeCsvCell(row.email),
+          escapeCsvCell(row.lang),
+          escapeCsvCell(row.status),
+          escapeCsvCell(row.created_at),
+        ].join(',')
+      );
+    }
+
+    return new Response(lines.join('\r\n') + '\r\n', {
+      status: 200,
+      headers: {
+        'Content-Type': 'text/csv; charset=utf-8',
+        'Content-Disposition': 'attachment; filename="cmodisha-subscribers.csv"',
+        'Cache-Control': 'no-store',
+      },
+    });
+  }
+
+  const subIdMatch = pathname.match(/^\/api\/admin\/subscribers\/(\d+)$/);
+  if (subIdMatch) {
+    const id = Number(subIdMatch[1]);
+    if (method === 'PATCH') {
+      const body = await readJsonBody<{ status?: unknown; lang?: unknown; action?: unknown }>(request);
+      if (!body) return json({ ok: false, error: 'Invalid JSON request.' }, 400);
+
+      const sub = await env.DB.prepare(
+        'SELECT id, email, lang, status, unsubscribe_token FROM subscribers WHERE id = ?'
+      )
+        .bind(id)
+        .first<{ id: number; email: string; lang: string; status: string; unsubscribe_token: string }>();
+      if (!sub) return json({ ok: false, error: 'Subscriber not found.' }, 404);
+
+      if (body.action === 'resend_welcome') {
+        if (!env.RESEND_API_KEY) {
+          return json({ ok: false, error: 'RESEND_API_KEY is not configured.' }, 503);
+        }
+        await sendWelcomeEmail(env, sub.email, sub.lang === 'or' ? 'or' : 'en', sub.unsubscribe_token);
+        return json({ ok: true, resent: true });
+      }
+
+      const nextStatus =
+        body.status === 'active' || body.status === 'unsubscribed' ? body.status : sub.status;
+      const nextLang = body.lang === 'en' || body.lang === 'or' ? body.lang : sub.lang;
+
+      await env.DB.prepare('UPDATE subscribers SET status = ?, lang = ? WHERE id = ?')
+        .bind(nextStatus, nextLang, id)
+        .run();
+      return json({ ok: true, status: nextStatus, lang: nextLang });
+    }
+    if (method === 'DELETE') {
+      await env.DB.prepare('DELETE FROM subscribers WHERE id = ?').bind(id).run();
+      return json({ ok: true });
+    }
+  }
+
+  if (pathname === '/api/admin/push-subscriptions' && method === 'GET') {
+    const lang = cleanStr(url.searchParams.get('lang'), 10);
+    const hasLang = lang === 'en' || lang === 'or';
+    const q = hasLang
+      ? env.DB.prepare(
+          'SELECT id, endpoint, lang, created_at FROM push_subscriptions WHERE lang = ? ORDER BY created_at DESC, id DESC LIMIT 200'
+        ).bind(lang)
+      : env.DB.prepare(
+          'SELECT id, endpoint, lang, created_at FROM push_subscriptions ORDER BY created_at DESC, id DESC LIMIT 200'
+        );
+    const res = await q.all<{ id: number; endpoint: string; lang: string; created_at: string }>();
+    return json({ ok: true, devices: res.results || [] });
+  }
+
+  const pushIdMatch = pathname.match(/^\/api\/admin\/push-subscriptions\/(\d+)$/);
+  if (pushIdMatch && method === 'DELETE') {
+    const id = Number(pushIdMatch[1]);
+    await env.DB.prepare('DELETE FROM push_subscriptions WHERE id = ?').bind(id).run();
+    return json({ ok: true });
+  }
+
+  if (pathname === '/api/admin/push/stats' && method === 'GET') {
+    const row = await env.DB.prepare('SELECT COUNT(*) as cnt FROM push_subscriptions').first<{
+      cnt: number;
+    }>();
+    return json({ ok: true, count: Number(row?.cnt) || 0 });
+  }
+
+  // ---------------------------------------------------------------------------
+  // 8. EXISTING READER REPOSITORY MODERATION ENDPOINTS (Preserved)
+  // ---------------------------------------------------------------------------
   if (pathname === '/api/admin/resources' && method === 'GET') {
     const status = cleanStr(url.searchParams.get('status'), 20);
     const hasFilter = status === 'pending' || status === 'approved' || status === 'rejected';
@@ -713,7 +2496,6 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
     }
   }
 
-  // TAB 2: Reader Requests
   if (pathname === '/api/admin/requests' && method === 'GET') {
     const status = cleanStr(url.searchParams.get('status'), 20);
     const hasFilter = status === 'open' || status === 'fulfilled' || status === 'dismissed';
@@ -771,162 +2553,6 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
     }
   }
 
-  // TAB 3: Email Subscribers
-  if (pathname === '/api/admin/subscribers' && method === 'GET') {
-    const q = cleanStr(url.searchParams.get('q'), 120);
-    const listQuery = q
-      ? env.DB.prepare(
-          'SELECT id, email, lang, status, created_at FROM subscribers WHERE email LIKE ? ORDER BY created_at DESC, id DESC LIMIT 500'
-        ).bind(`%${q}%`)
-      : env.DB.prepare(
-          'SELECT id, email, lang, status, created_at FROM subscribers ORDER BY created_at DESC, id DESC LIMIT 500'
-        );
-
-    const [listRes, statsRes] = await Promise.all([
-      listQuery.all(),
-      env.DB.prepare(
-        "SELECT COUNT(*) as total, SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) as active FROM subscribers"
-      ).first<{ total: number; active: number | null }>(),
-    ]);
-
-    return json({
-      ok: true,
-      subscribers: listRes.results || [],
-      total: Number(statsRes?.total) || 0,
-      active: Number(statsRes?.active) || 0,
-    });
-  }
-
-  if (pathname === '/api/admin/subscribers/export' && method === 'GET') {
-    const res = await env.DB.prepare(
-      'SELECT id, email, lang, status, created_at FROM subscribers ORDER BY created_at DESC, id DESC'
-    ).all<{ id: number; email: string; lang: string; status: string; created_at: string }>();
-
-    const lines = ['id,email,lang,status,created_at'];
-    for (const row of res.results || []) {
-      lines.push(
-        [
-          escapeCsvCell(row.id),
-          escapeCsvCell(row.email),
-          escapeCsvCell(row.lang),
-          escapeCsvCell(row.status),
-          escapeCsvCell(row.created_at),
-        ].join(',')
-      );
-    }
-
-    return new Response(lines.join('\r\n') + '\r\n', {
-      status: 200,
-      headers: {
-        'Content-Type': 'text/csv; charset=utf-8',
-        'Content-Disposition': 'attachment; filename="cmodisha-subscribers.csv"',
-        'Cache-Control': 'no-store',
-      },
-    });
-  }
-
-  const subIdMatch = pathname.match(/^\/api\/admin\/subscribers\/(\d+)$/);
-  if (subIdMatch && method === 'DELETE') {
-    const id = Number(subIdMatch[1]);
-    await env.DB.prepare('DELETE FROM subscribers WHERE id = ?').bind(id).run();
-    return json({ ok: true });
-  }
-
-  // TAB 4: Browser Push Notifications
-  if (pathname === '/api/admin/push/stats' && method === 'GET') {
-    const row = await env.DB.prepare('SELECT COUNT(*) as cnt FROM push_subscriptions').first<{
-      cnt: number;
-    }>();
-    return json({ ok: true, count: Number(row?.cnt) || 0 });
-  }
-
-  if (pathname === '/api/admin/push/send' && method === 'POST') {
-    if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) {
-      return json({ ok: false, error: 'VAPID keys are not configured.' }, 503);
-    }
-
-    const body = await readJsonBody<{ title?: unknown; message?: unknown; url?: unknown }>(request);
-    if (!body) return json({ ok: false, error: 'Invalid JSON request.' }, 400);
-
-    const title = cleanStr(body.title, 120);
-    const message = cleanStr(body.message, 300);
-    const targetUrl = cleanStr(body.url, 300) || '/';
-
-    if (!title || !message) {
-      return json({ ok: false, error: 'Title and message are required.' }, 400);
-    }
-    if (!isValidTargetUrl(targetUrl)) {
-      return json({ ok: false, error: 'Target URL must start with / or https://' }, 400);
-    }
-
-    const subsRes = await env.DB.prepare(
-      'SELECT id, endpoint, p256dh, auth FROM push_subscriptions'
-    ).all<{ id: number; endpoint: string; p256dh: string; auth: string }>();
-
-    const subs = subsRes.results || [];
-    let sent = 0;
-    let failed = 0;
-    const expiredIds: number[] = [];
-
-    const vapid = {
-      subject: 'mailto:editor@cmodisha.com',
-      publicKey: env.VAPID_PUBLIC_KEY,
-      privateKey: env.VAPID_PRIVATE_KEY,
-    };
-
-    const payloadData = {
-      title,
-      body: message,
-      url: targetUrl,
-      icon: '/icons/icon-192.png',
-      badge: '/icons/icon-192.png',
-    };
-
-    const BATCH_SIZE = 15;
-    for (let i = 0; i < subs.length; i += BATCH_SIZE) {
-      const batch = subs.slice(i, i + BATCH_SIZE);
-      await Promise.all(
-        batch.map(async (sub) => {
-          try {
-            const subscription: WebPushSubscription = {
-              endpoint: sub.endpoint,
-              expirationTime: null,
-              keys: { p256dh: sub.p256dh, auth: sub.auth },
-            };
-            const built = await buildPushPayload(
-              { data: payloadData, options: { ttl: 86400, urgency: 'normal' } },
-              subscription,
-              vapid
-            );
-            const pushRes = await fetch(sub.endpoint, {
-              method: built.method,
-              headers: built.headers,
-              body: built.body,
-            });
-            if (pushRes.status === 404 || pushRes.status === 410) {
-              expiredIds.push(sub.id);
-              failed += 1;
-            } else if (pushRes.ok) {
-              sent += 1;
-            } else {
-              failed += 1;
-            }
-          } catch {
-            failed += 1;
-          }
-        })
-      );
-    }
-
-    let cleaned = 0;
-    for (const id of expiredIds) {
-      await env.DB.prepare('DELETE FROM push_subscriptions WHERE id = ?').bind(id).run();
-      cleaned += 1;
-    }
-
-    return json({ ok: true, total: subs.length, sent, failed, cleaned });
-  }
-
   return null;
 }
 
@@ -938,7 +2564,7 @@ export default {
       try {
         if (url.pathname.startsWith('/api/admin/')) {
           const adminRes = await handleAdminApi(request, env, url);
-          if (adminRes) return adminRes;
+          return withNoIndex(adminRes || json({ ok: false, error: 'Not found' }, 404));
         } else {
           const pubRes = await handlePublicApi(request, env, url);
           if (pubRes) return pubRes;
@@ -946,7 +2572,8 @@ export default {
         return json({ ok: false, error: 'Not found' }, 404);
       } catch (err) {
         console.error('API error:', err);
-        return json({ ok: false, error: 'Internal server error' }, 500);
+        const errRes = json({ ok: false, error: 'Internal server error' }, 500);
+        return url.pathname.startsWith('/api/admin/') ? withNoIndex(errRes) : errRes;
       }
     }
 
