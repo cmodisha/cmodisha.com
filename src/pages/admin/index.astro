@@ -1289,15 +1289,16 @@ const articleCategories = Object.entries(CATEGORY_LABELS).map(([id, labels]) => 
           }
 
           updateEditorMetrics();
+          const usedModel = data.modelUsed || data.result?.modelUsed || data.provider || 'AI';
           if (statusEl) {
-            statusEl.textContent = `✓ Generated via ${data.provider || 'AI'}`;
+            statusEl.textContent = `✓ Generated via ${usedModel}`;
             statusEl.className = 'admin-msg is-ok';
           }
           if (Array.isArray(data.warnings) && data.warnings.length > 0 && warnBox) {
             warnBox.innerHTML = data.warnings.map((w) => `<div>⚠ ${escHtml(w)}</div>`).join('');
             warnBox.hidden = false;
           }
-          showToast(`Draft generated via ${data.provider || 'AI'}! Review & save or publish.`);
+          showToast(`Draft generated via ${usedModel}! Review & save or publish.`);
         } catch (err) {
           if (statusEl) {
             statusEl.textContent = err.message || 'AI error';
@@ -2984,9 +2985,44 @@ const articleCategories = Object.entries(CATEGORY_LABELS).map(([id, labels]) => 
     .editor-panes[data-view='split'] { grid-template-columns: 1fr; }
   }
   @media (max-width: 680px) {
-    .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .admin-page { padding: 1.25rem 0 2.5rem; }
+    .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; }
+    .kpi-card { padding: 0.72rem 0.8rem; }
+    .kpi-value { font-size: 1.28rem; }
     .grid-3-form,
     .grid-2-form,
     .meta-grid { grid-template-columns: 1fr; }
+    .grid-3-form > *,
+    .quickfill-row > * {
+      grid-column: auto !important;
+      width: 100% !important;
+      max-width: 100%;
+    }
+    .admin-tabs {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: 0.6rem;
+    }
+    .admin-tab {
+      flex-shrink: 0;
+      white-space: nowrap;
+      font-size: 0.78rem;
+      padding: 0.42rem 0.72rem;
+    }
+    .ai-action-row .btn,
+    .studio-footer-actions .btn,
+    .test-send-bar .btn,
+    .test-send-bar input,
+    .crm-add-row .btn,
+    .crm-add-row select,
+    .crm-filter-row select {
+      width: 100%;
+      min-height: 42px;
+    }
+    .seg-group {
+      flex-wrap: wrap;
+      max-width: 100%;
+    }
   }
 </style>

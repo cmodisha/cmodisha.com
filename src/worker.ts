@@ -10,8 +10,9 @@ export interface Env {
   VAPID_PRIVATE_KEY?: string;
   RESEND_API_KEY?: string;
   GEMINI_API_KEY?: string;
-  GROQ_API_KEY?: string;
+  GEMINI_MODEL?: string;
   OPENROUTER_API_KEY?: string;
+  GROQ_API_KEY?: string;
   GITHUB_TOKEN?: string;
   GITHUB_REPO?: string;
 }
@@ -550,81 +551,62 @@ async function callAiProvider(
   env: Env,
   systemPrompt: string,
   userPrompt: string
-): Promise<{ provider: string; data: Record<string, unknown> }> {
+): Promise<{ provider: string; modelUsed: string; data: Record<string, unknown> }> {
   const errors: string[] = [];
 
   if (env.GEMINI_API_KEY) {
-    try {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: systemPrompt }] },
-            contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-            generationConfig: {
-              responseMimeType: 'application/json',
-              temperature: 0.45,
-            },
-          }),
-        }
-      );
-      if (res.ok) {
-        const jsonRes = (await res.json()) as {
-          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-        };
-        const text = jsonRes.candidates?.[0]?.content?.parts?.[0]?.text || '';
-        if (text) {
-          return { provider: 'gemini-2.5-flash', data: extractJsonObject(text) };
-        }
-        errors.push('Gemini returned empty text');
-      } else {
-        const errTxt = await res.text().catch(() => '');
-        errors.push(`Gemini ${res.status}: ${errTxt.slice(0, 180)}`);
-      }
-    } catch (e) {
-      errors.push(`Gemini exception: ${String(e)}`);
-    }
-  }
+    const primaryModel = cleanStr(env.GEMINI_MODEL, 80) || 'gemini-4-hydrogen';
+    const geminiModels = Array.from(
+      new Set([primaryModel, 'gemini-3.8-flash', 'gemini-3.5-flash-lite'])
+    );
 
-  if (env.GROQ_API_KEY) {
-    try {
-      const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${env.GROQ_API_KEY}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          model: 'llama-3.3-70b-versatile',
+    for (const model of geminiModels) {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`;
+      const payload = JSON.stringify({
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+        generationConfig: {
+          responseMimeType: 'application/json',
           temperature: 0.45,
-          response_format: { type: 'json_object' },
-          messages: [
-            { role: 'system', content: systemPrompt },
-            { role: 'user', content: userPrompt },
-          ],
-        }),
+        },
       });
-      if (res.ok) {
-        const jsonRes = (await res.json()) as {
-          choices?: Array<{ message?: { content?: string } }>;
-        };
-        const text = jsonRes.choices?.[0]?.message?.content || '';
-        if (text) {
-          return { provider: 'groq', data: extractJsonObject(text) };
+
+      // Retry once on transient 429/503 before falling back to the next model
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: payload,
+          });
+          if (res.ok) {
+            const jsonRes = (await res.json()) as {
+              candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+            };
+            const text = jsonRes.candidates?.[0]?.content?.parts?.[0]?.text || '';
+            if (text) {
+              return { provider: 'gemini', modelUsed: model, data: extractJsonObject(text) };
+            }
+            errors.push(`${model}: empty text`);
+            break;
+          }
+          const errTxt = await res.text().catch(() => '');
+          errors.push(`${model} (${res.status}): ${errTxt.slice(0, 140)}`);
+          if ((res.status === 429 || res.status === 503) && attempt === 0) {
+            await new Promise((r) => setTimeout(r, 500));
+            continue;
+          }
+          break;
+        } catch (e) {
+          errors.push(`${model} exception: ${String(e)}`);
+          break;
         }
-        errors.push('Groq returned empty text');
-      } else {
-        const errTxt = await res.text().catch(() => '');
-        errors.push(`Groq ${res.status}: ${errTxt.slice(0, 180)}`);
       }
-    } catch (e) {
-      errors.push(`Groq exception: ${String(e)}`);
     }
   }
 
   if (env.OPENROUTER_API_KEY) {
+    const orModel = 'google/gemini-2.5-flash';
     try {
       const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
         method: 'POST',
@@ -635,7 +617,7 @@ async function callAiProvider(
           'X-Title': 'Common Man Odisha Admin Studio',
         },
         body: JSON.stringify({
-          model: 'google/gemini-2.5-flash',
+          model: orModel,
           temperature: 0.45,
           response_format: { type: 'json_object' },
           messages: [
@@ -650,15 +632,52 @@ async function callAiProvider(
         };
         const text = jsonRes.choices?.[0]?.message?.content || '';
         if (text) {
-          return { provider: 'openrouter', data: extractJsonObject(text) };
+          return { provider: 'openrouter', modelUsed: `openrouter:${orModel}`, data: extractJsonObject(text) };
         }
         errors.push('OpenRouter returned empty text');
       } else {
         const errTxt = await res.text().catch(() => '');
-        errors.push(`OpenRouter ${res.status}: ${errTxt.slice(0, 180)}`);
+        errors.push(`OpenRouter ${res.status}: ${errTxt.slice(0, 140)}`);
       }
     } catch (e) {
       errors.push(`OpenRouter exception: ${String(e)}`);
+    }
+  }
+
+  if (env.GROQ_API_KEY) {
+    const groqModel = 'llama-3.3-70b-versatile';
+    try {
+      const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${env.GROQ_API_KEY}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: groqModel,
+          temperature: 0.45,
+          response_format: { type: 'json_object' },
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt },
+          ],
+        }),
+      });
+      if (res.ok) {
+        const jsonRes = (await res.json()) as {
+          choices?: Array<{ message?: { content?: string } }>;
+        };
+        const text = jsonRes.choices?.[0]?.message?.content || '';
+        if (text) {
+          return { provider: 'groq', modelUsed: `groq:${groqModel}`, data: extractJsonObject(text) };
+        }
+        errors.push('Groq returned empty text');
+      } else {
+        const errTxt = await res.text().catch(() => '');
+        errors.push(`Groq ${res.status}: ${errTxt.slice(0, 140)}`);
+      }
+    } catch (e) {
+      errors.push(`Groq exception: ${String(e)}`);
     }
   }
 
@@ -1301,11 +1320,11 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
         dbConnected,
         hasAiKey: Boolean(env.GEMINI_API_KEY || env.GROQ_API_KEY || env.OPENROUTER_API_KEY),
         aiProvider: env.GEMINI_API_KEY
-          ? 'Gemini 2.5 Flash'
-          : env.GROQ_API_KEY
-            ? 'Groq'
-            : env.OPENROUTER_API_KEY
-              ? 'OpenRouter'
+          ? cleanStr(env.GEMINI_MODEL, 80) || 'gemini-4-hydrogen'
+          : env.OPENROUTER_API_KEY
+            ? 'OpenRouter'
+            : env.GROQ_API_KEY
+              ? 'Groq'
               : null,
         hasResendKey: Boolean(env.RESEND_API_KEY),
         hasVapidKeys: Boolean(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY),
@@ -1425,7 +1444,7 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
     }
 
     try {
-      const { provider, data } = await callAiProvider(env, buildAiSystemPrompt(), userPrompt);
+      const { provider, modelUsed, data } = await callAiProvider(env, buildAiSystemPrompt(), userPrompt);
       const rawCat = cleanStr(data.category, 60);
       const safeCategory = ARTICLE_CATEGORY_SET.has(rawCat)
         ? rawCat
@@ -1469,10 +1488,17 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
       return json({
         ok: true,
         provider,
+        modelUsed,
+        slug: safeSlug,
+        category: safeCategory,
+        tags,
+        ...(enPart ? { en: enPart } : {}),
+        ...(orPart ? { or: orPart } : {}),
         result: {
           slug: safeSlug,
           category: safeCategory,
           tags,
+          modelUsed,
           ...(enPart ? { en: enPart } : {}),
           ...(orPart ? { or: orPart } : {}),
         },
