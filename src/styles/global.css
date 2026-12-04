@@ -116,11 +116,13 @@ html[data-theme='dark'] {
 
 html {
   scroll-behavior: smooth;
-  overflow-x: clip;
+  max-width: 100%;
+  overflow-x: hidden;
 }
 
 body {
   margin: 0;
+  max-width: 100%;
   background-color: var(--bg);
   background-image: var(--odisha-bg-glow), var(--odisha-bg-motif);
   background-size: 100% 100%, 160px 160px;
@@ -129,8 +131,31 @@ body {
   color: var(--ink);
   font-family: 'Plus Jakarta Sans', 'Noto Sans Oriya', system-ui, -apple-system, sans-serif;
   line-height: 1.68;
-  overflow-x: clip;
+  overflow-x: hidden;
   transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+img,
+svg,
+iframe,
+video {
+  max-width: 100%;
+}
+
+pre {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+main,
+section,
+article,
+aside,
+.grid-2 > *,
+.grid-3 > *,
+.grid-4 > * {
+  min-width: 0;
 }
 
 a {
@@ -359,7 +384,18 @@ body[data-lang='or'] .only-en-when-en {
   display: none !important;
 }
 
-/* Pagefind UI Dark & Light Contrast Polish */
+/* Pagefind UI Dark & Light Contrast + Mobile Containment Polish */
+.pagefind-ui,
+.pagefind-ui__form,
+.pagefind-ui__search-input,
+.pagefind-ui__drawer,
+.pagefind-ui__results-area {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+
 .pagefind-ui__search-input {
   font-family: 'Plus Jakarta Sans', 'Noto Sans Oriya', system-ui, sans-serif !important;
   transition: border-color 0.16s ease, box-shadow 0.16s ease;
@@ -496,6 +532,31 @@ html[data-theme='dark'] .pagefind-ui__message {
 
 @media (max-width: 680px) {
   .section {
-    padding: 2.35rem 0;
+    padding: 2.2rem 0;
+  }
+  .sec-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+    margin-bottom: 1.25rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .container {
+    padding: 0 1rem;
+  }
+  .card {
+    padding: 1.05rem;
+  }
+  .filter-bar {
+    gap: 0.38rem;
+    margin-bottom: 1.15rem;
+    max-width: 100%;
+  }
+  .filter-pill {
+    padding: 0.36rem 0.74rem;
+    font-size: 0.78rem;
+    max-width: 100%;
   }
 }

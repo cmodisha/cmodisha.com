@@ -250,6 +250,15 @@ if (faqs.length > 0) {
       );
 
       headings.forEach((el) => observer.observe(el));
+
+      /* Wrap any unwrapped Markdown tables in a horizontally scrollable container */
+      document.querySelectorAll('.prose table').forEach((table) => {
+        if (table.closest('.table-scroll')) return;
+        const wrap = document.createElement('div');
+        wrap.className = 'table-scroll';
+        table.parentNode?.insertBefore(wrap, table);
+        wrap.appendChild(table);
+      });
     });
   </script>
 </BaseLayout>
@@ -398,6 +407,18 @@ if (faqs.length > 0) {
     font-size: 1.03rem;
     line-height: 1.82;
     color: var(--ink);
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: break-word;
+  }
+  .prose :global(pre) {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 0.9rem 1rem;
+    border-radius: 10px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
   }
   .prose :global(h2) {
     font-family: 'Lora', 'Noto Sans Oriya', Georgia, serif;
@@ -656,8 +677,26 @@ if (faqs.length > 0) {
       padding-bottom: 2.5rem;
     }
     .article-main {
-      padding: 1.35rem 1.1rem;
+      padding: 1.25rem 1rem;
       border-radius: 16px;
+      max-width: 100%;
+    }
+    .prose :global(.quick-facts-box),
+    .prose :global(.scope-card) {
+      padding: 0.95rem 1rem;
+    }
+  }
+  @media (max-width: 480px) {
+    .article-main {
+      padding: 1.1rem 0.9rem;
+    }
+    .translation-banner {
+      padding: 0.65rem 0.85rem;
+    }
+    .translation-btn {
+      width: 100%;
+      justify-content: center;
+      min-height: 40px;
     }
   }
   @media print {

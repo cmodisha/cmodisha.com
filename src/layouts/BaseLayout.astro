@@ -183,17 +183,18 @@ const isOrActive = lang === 'or';
     <!-- Top Emergency Ticker -->
     <div class="top-ticker no-print" role="region" aria-label="Emergency Odisha Helplines" data-pagefind-ignore>
       <div class="container ticker-inner">
-        <div class="ticker-item">
+        <div class="ticker-item ticker-primary">
           <span class="pulse-dot" aria-hidden="true"></span>
-          <span class="only-en">UPI / Cyber Fraud? Call</span>
-          <span class="odia only-or">ସାଇବର / UPI ଠକେଇ?</span>
+          <span class="only-en ticker-text-full">UPI / Cyber Fraud? Call</span>
+          <span class="only-en ticker-text-short">Cyber Fraud:</span>
+          <span class="odia only-or">ସାଇବର / UPI ଠକେଇ:</span>
           <a href="tel:1930" class="ticker-tel ticker-tel-urgent">1930</a>
         </div>
-        <div class="ticker-item">
-          <span class="only-en">CM Grievance:</span>
-          <span class="odia only-or">ଜନ ଶୁଣାଣି:</span>
-          <a href="tel:155335" class="ticker-tel">155335</a>
-          <span aria-hidden="true">·</span>
+        <div class="ticker-item ticker-secondary">
+          <span class="only-en ticker-extra">CM Grievance:</span>
+          <span class="odia only-or ticker-extra">ଜନ ଶୁଣାଣି:</span>
+          <a href="tel:155335" class="ticker-tel ticker-extra">155335</a>
+          <span class="ticker-extra" aria-hidden="true">·</span>
           <span class="only-en">Emergency:</span>
           <span class="odia only-or">ଜରୁରୀକାଳୀନ:</span>
           <a href="tel:112" class="ticker-tel">112</a>
@@ -238,7 +239,7 @@ const isOrActive = lang === 'or';
           <div class="header-controls">
             <PushNotifyButton lang={lang} variant="header" />
 
-            <div class="site-lang-switch site-lang-switch-desktop" role="group" aria-label="Switch site language">
+            <div class="site-lang-switch" role="group" aria-label="Switch site language">
               <a
                 href={enSwitchHref}
                 lang="en"
@@ -271,44 +272,32 @@ const isOrActive = lang === 'or';
             >
               <span id="theme-icon" aria-hidden="true">🌙</span>
             </button>
+
+            <button
+              type="button"
+              id="mobile-menu-toggle"
+              class="menu-btn"
+              aria-label="Toggle navigation menu"
+              aria-expanded="false"
+              aria-controls="mobile-nav-drawer"
+            >
+              <span class="menu-icon" id="mobile-menu-icon" aria-hidden="true">☰</span>
+            </button>
           </div>
         </div>
 
-        <nav class="mobile-nav" aria-label="Quick navigation">
-          <div class="site-lang-switch site-lang-switch-mobile" role="group" aria-label="Switch site language">
-            <a
-              href={enSwitchHref}
-              lang="en"
-              hreflang="en"
-              class={`site-lang-link ${isEnActive ? 'is-active' : ''}`}
-              aria-current={isEnActive ? 'page' : undefined}
-              aria-label={isEnActive ? 'English (current language)' : 'Switch to English'}
-            >
-              EN
-            </a>
-            <span class="site-lang-sep" aria-hidden="true">/</span>
-            <a
-              href={orSwitchHref}
-              lang="or"
-              hreflang="or"
-              class={`site-lang-link odia ${isOrActive ? 'is-active' : ''}`}
-              aria-current={isOrActive ? 'page' : undefined}
-              aria-label={isOrActive ? 'ଓଡ଼ିଆ (ବର୍ତ୍ତମାନ ଭାଷା)' : 'ଓଡ଼ିଆ ଭାଷାକୁ ଯାଆନ୍ତୁ (Switch to Odia)'}
-            >
-              ଓଡ଼ିଆ
-            </a>
-          </div>
-          <a href={homeHref} class={lang === 'or' ? 'odia' : ''}>{lang === 'or' ? 'ମୁଖ୍ୟ ପୃଷ୍ଠା' : 'Home'}</a>
+        <nav id="mobile-nav-drawer" class="mobile-nav" aria-label="Mobile navigation" hidden>
+          <a href={homeHref} class={lang === 'or' ? 'odia' : ''}>{lang === 'or' ? 'ମୁଖ୍ୟ ପୃଷ୍ଠା (Home)' : 'Home'}</a>
           <a href="/en/articles/">EN Archive</a>
-          <a href="/or/articles/" class="odia">ଓଡ଼ିଆ ଲେଖା</a>
+          <a href="/or/articles/" class="odia">ଓଡ଼ିଆ ଲେଖା (Odia Archive)</a>
           <a href={repoHref} class={lang === 'or' ? 'odia' : ''}>
-            {lang === 'or' ? 'ପାଠକ ଭଣ୍ଡାର' : 'Reader Repository'}
+            {lang === 'or' ? 'ପାଠକ ଭଣ୍ଡାର (Reader Repository)' : 'Reader Repository'}
           </a>
-          <a href={`${homeHref}#portals`}>Portals</a>
-          <a href={`${homeHref}#golden-hour`}>1930 Tool</a>
-          <a href={`${homeHref}#helplines`}>Helplines</a>
-          <a href="/contribute/">Contribute</a>
-          <a href={`${homeHref}#about`}>Author</a>
+          <a href={`${homeHref}#portals`}>{lang === 'or' ? 'ସରକାରୀ ପୋର୍ଟାଲ୍ (Portals)' : 'Official Portals'}</a>
+          <a href={`${homeHref}#golden-hour`}>{lang === 'or' ? '1930 ସୁରକ୍ଷା ଟୁଲ୍' : '1930 Action Tool'}</a>
+          <a href={`${homeHref}#helplines`}>{lang === 'or' ? 'ଜରୁରୀକାଳୀନ ହେଲ୍ପଲାଇନ୍' : 'Emergency Helplines'}</a>
+          <a href="/contribute/">{lang === 'or' ? 'ବିଷୟ ପ୍ରସ୍ତାବ (Contribute)' : 'Contribute'}</a>
+          <a href={`${homeHref}#about`}>{lang === 'or' ? 'ଲେଖକ ପରିଚୟ (Author)' : 'Author'}</a>
         </nav>
       </div>
     </header>
@@ -412,6 +401,35 @@ const isOrActive = lang === 'or';
           document.documentElement.setAttribute('data-theme', next);
           try { localStorage.setItem('cmodisha-theme', next); } catch (_) {}
           syncThemeIcon();
+        });
+
+        /* 2b. Mobile Navigation Slide-Down Drawer */
+        const menuToggle = document.getElementById('mobile-menu-toggle');
+        const menuIcon = document.getElementById('mobile-menu-icon');
+        const mobileDrawer = document.getElementById('mobile-nav-drawer');
+        const setDrawerOpen = (open) => {
+          if (!mobileDrawer || !menuToggle) return;
+          mobileDrawer.hidden = !open;
+          mobileDrawer.classList.toggle('is-open', open);
+          menuToggle.setAttribute('aria-expanded', String(open));
+          if (menuIcon) menuIcon.textContent = open ? '✕' : '☰';
+        };
+        menuToggle?.addEventListener('click', () => {
+          const isOpen = mobileDrawer && !mobileDrawer.hidden;
+          setDrawerOpen(!isOpen);
+        });
+        mobileDrawer?.querySelectorAll('a').forEach((link) => {
+          link.addEventListener('click', () => setDrawerOpen(false));
+        });
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && mobileDrawer && !mobileDrawer.hidden) {
+            setDrawerOpen(false);
+          }
+        });
+        window.addEventListener('resize', () => {
+          if (window.innerWidth > 1160 && mobileDrawer && !mobileDrawer.hidden) {
+            setDrawerOpen(false);
+          }
         });
 
         /* 3. Universal Copy Helper (ShareBar & Copy Buttons) */
@@ -697,6 +715,10 @@ const isOrActive = lang === 'or';
     align-items: center;
     gap: 0.42rem;
     flex-wrap: wrap;
+    min-width: 0;
+  }
+  .ticker-text-short {
+    display: none;
   }
   .pulse-dot {
     width: 8px;
@@ -916,28 +938,57 @@ const isOrActive = lang === 'or';
     border-color: var(--primary);
     transform: rotate(12deg);
   }
+  .menu-btn {
+    display: none;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface-solid);
+    color: var(--ink-strong);
+    place-items: center;
+    cursor: pointer;
+    font-size: 1.05rem;
+    font-weight: 700;
+    line-height: 1;
+    flex-shrink: 0;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+  .menu-btn:hover {
+    border-color: var(--primary);
+    background: var(--primary-soft);
+  }
 
   .mobile-nav {
     display: none;
-    align-items: center;
-    gap: 0.4rem;
-    overflow-x: auto;
-    padding: 0 0 0.55rem;
-    scrollbar-width: none;
+    flex-direction: column;
+    gap: 0.32rem;
+    padding: 0.5rem 0 0.85rem;
+    border-top: 1px solid var(--border);
   }
-  .mobile-nav::-webkit-scrollbar {
-    display: none;
+  .mobile-nav.is-open {
+    display: flex;
   }
   .mobile-nav > a {
-    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 44px;
     text-decoration: none;
-    font-size: 0.78rem;
+    font-size: 0.9rem;
     font-weight: 600;
-    color: var(--muted);
-    background: var(--bg-elevated);
+    color: var(--ink-strong);
+    background: var(--surface-solid);
     border: 1px solid var(--border);
-    padding: 0.26rem 0.68rem;
-    border-radius: 999px;
+    padding: 0.55rem 0.9rem;
+    border-radius: 11px;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+  .mobile-nav > a:hover,
+  .mobile-nav > a:active {
+    border-color: var(--primary);
+    background: var(--primary-soft);
+    color: var(--primary);
   }
 
   /* Footer */
@@ -967,6 +1018,10 @@ const isOrActive = lang === 'or';
     grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.8fr);
     gap: 1.75rem;
     align-items: start;
+  }
+  .footer-grid > * {
+    min-width: 0;
+    max-width: 100%;
   }
   .footer-brand-row {
     display: inline-flex;
@@ -1044,11 +1099,8 @@ const isOrActive = lang === 'or';
     .nav-links {
       display: none;
     }
-    .site-lang-switch-desktop {
-      display: none;
-    }
-    .mobile-nav {
-      display: flex;
+    .menu-btn {
+      display: grid;
     }
   }
   @media (max-width: 680px) {
@@ -1058,6 +1110,79 @@ const isOrActive = lang === 'or';
     .footer-right {
       align-items: flex-start;
       text-align: left;
+    }
+  }
+  @media (max-width: 640px) {
+    .top-ticker {
+      font-size: 0.74rem;
+    }
+    .ticker-inner {
+      flex-wrap: nowrap;
+      justify-content: space-between;
+      gap: 0.45rem;
+      padding: 0.36rem 0;
+    }
+    .ticker-item {
+      flex-wrap: nowrap;
+      white-space: nowrap;
+      gap: 0.32rem;
+    }
+    .ticker-text-full,
+    .ticker-extra {
+      display: none !important;
+    }
+    .ticker-text-short {
+      display: inline;
+    }
+    .ticker-tel {
+      padding: 0.04rem 0.38rem;
+      font-size: 0.74rem;
+    }
+    .nav-bar {
+      gap: 0.45rem;
+      padding: 0.48rem 0;
+    }
+    .brand {
+      gap: 0.45rem;
+    }
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+    }
+    .brand-name {
+      font-size: 0.88rem;
+    }
+    .brand-sub {
+      font-size: 0.68rem;
+    }
+    .header-controls {
+      gap: 0.28rem;
+    }
+    .header-controls :global(.push-btn-header) {
+      display: none;
+    }
+    .site-lang-switch {
+      height: 32px;
+      padding: 0.1rem;
+    }
+    .site-lang-link {
+      padding: 0.12rem 0.38rem;
+      font-size: 0.72rem;
+    }
+    .theme-btn,
+    .menu-btn {
+      width: 32px;
+      height: 32px;
+      font-size: 0.92rem;
+    }
+  }
+  @media (max-width: 480px) {
+    .brand-sub {
+      display: none;
+    }
+    .brand-name {
+      font-size: 0.84rem;
     }
   }
 </style>

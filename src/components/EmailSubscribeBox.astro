@@ -80,6 +80,12 @@ const defaultLang = lang === 'or' ? 'or' : 'en';
 </section>
 
 <style>
+  .subscribe-box {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
   .subscribe-box-article {
     margin-top: 1.75rem;
     padding: 1.35rem 1.45rem;
@@ -140,6 +146,9 @@ const defaultLang = lang === 'or' ? 'or' : 'en';
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
   }
   .sub-input,
   .sub-select {
@@ -150,6 +159,8 @@ const defaultLang = lang === 'or' ? 'or' : 'en';
     border: 1px solid var(--border-strong);
     background: var(--surface-solid);
     color: var(--ink-strong);
+    max-width: 100%;
+    box-sizing: border-box;
   }
   .sub-input {
     flex: 1 1 210px;
@@ -190,6 +201,25 @@ const defaultLang = lang === 'or' ? 'or' : 'en';
   }
   .subscribe-box-footer .sub-status.is-err {
     color: #fca5a5;
+  }
+  @media (max-width: 560px) {
+    .subscribe-box-article,
+    .subscribe-box-footer {
+      padding: 1rem;
+      max-width: 100%;
+    }
+    .sub-controls {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .sub-input,
+    .sub-select,
+    .sub-submit {
+      width: 100%;
+      max-width: 100%;
+      flex: none;
+      min-height: 44px;
+    }
   }
   @media print {
     .subscribe-box {
